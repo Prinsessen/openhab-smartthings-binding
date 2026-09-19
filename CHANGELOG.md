@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Main UI listed the binding with "No thing types can be added": the add-on
   descriptor id was `binding-smartthingscloud` instead of `smartthingscloud`
   (issue #1).
+- Washer `completionTime` crept forward by one polling interval on every poll
+  (derived as now + remaining minutes each time); it is now re-derived only when
+  the remaining minutes change, so it no longer floods the event log and
+  persistence.
 
 ## [1.6.0] - 2026-08-08
 

@@ -13,6 +13,7 @@
 package org.openhab.binding.smartthingscloud.internal.handler;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.smartthingscloud.SmartThingsCloudBindingConstants.*;
@@ -91,5 +92,24 @@ public class SmartThingsCloudWasherHandlerTest {
                 JsonParser.parseString("[{\"phaseName\": \"washing\", \"timeInMin\": 45}, {\"phaseName\": \"drying\", \"timeInMin\": 115}]")));
         assertNull(SmartThingsCloudWasherHandler.cycleTypeOf(JsonParser.parseString("[]")));
         assertNull(SmartThingsCloudWasherHandler.cycleTypeOf(null));
+    }
+
+    /** The completion time is now + remaining minutes: polling again must not move it, a new remaining time must. */
+    @Test
+    public void theCompletionTimeOnlyMovesWithTheRemainingMinutes() {
+        ThingUID uid = new ThingUID(BINDING_ID, "washer", "plain");
+        Thing thing = ThingBuilder.create(new ThingTypeUID(BINDING_ID, "washer"), uid).build();
+        ThingHandlerCallback callback = mock(ThingHandlerCallback.class);
+        SmartThingsCloudWasherHandler handler = new SmartThingsCloudWasherHandler(thing);
+        handler.setCallback(callback);
+        ChannelUID completionTime = new ChannelUID(uid, CHANNEL_COMPLETION_TIME);
+        String status = "{\"samsungce.washerOperatingState\": {\"remainingTime\": {\"value\": %d}}}";
+
+        handler.parseAndUpdate(String.format(status, 42));
+        handler.parseAndUpdate(String.format(status, 42));
+        verify(callback, times(1)).stateUpdated(eq(completionTime), any());
+
+        handler.parseAndUpdate(String.format(status, 41));
+        verify(callback, times(2)).stateUpdated(eq(completionTime), any());
     }
 }
