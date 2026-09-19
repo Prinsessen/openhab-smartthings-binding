@@ -81,6 +81,15 @@ public class SmartThingsCloudBindingConstants {
     public static final String CHANNEL_OPERATION_TIME = "operationTime";
     public static final String CHANNEL_UPDATE_AVAILABLE = "updateAvailable";
 
+    // Combo washer/dryer channels on the washer thing (populated when the capabilities exist)
+    public static final String CHANNEL_CYCLE_TYPE = "cycleType";
+    public static final String CHANNEL_SCHEDULED_PHASES = "scheduledPhases";
+    public static final String CHANNEL_WASHING_PROGRESS = "washingProgress";
+    public static final String CHANNEL_DRYING_PROGRESS = "dryingProgress";
+    public static final String CHANNEL_JOB_PHASE = "jobPhase";
+    public static final String CHANNEL_DRY_LEVEL = "dryLevel";
+    public static final String CHANNEL_DRYING_TIME = "dryingTime";
+
     // ── Television Channels ────────────────────────────────────────────────────
     public static final String CHANNEL_TV_VOLUME = "tvVolume";
     public static final String CHANNEL_TV_MUTE = "tvMute";
