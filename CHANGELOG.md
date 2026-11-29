@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the fridge lists in `custom.disabledComponents` and the capabilities in
   `custom.disabledCapabilities`. Built from three status dumps (issue #3);
   writes await a tester. JUnit test replays the dumps' shape.
+- Refrigerator door times (1.9.0-beta.2, issue #3): `doorLastOpened` and
+  `doorLastClosed` on `main` and every compartment, from the timestamp
+  SmartThings puts on `contactSensor.contact`.
+- `dryer` thing type (beta, from `feature/dryer-support`, 1.7.0-beta.2) in the
+  same JAR as the refrigerator, so one beta covers both (issue #3 asked for it).
+
+### Changed
+- A refrigerator thing gets the channels its thing type declares and it lacks
+  when it starts: a thing made in the UI with an earlier beta would otherwise
+  never show a channel added later.
 
 ### Fixed
 - Main UI listed the binding with "No thing types can be added": the add-on

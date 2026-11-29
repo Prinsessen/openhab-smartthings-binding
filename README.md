@@ -16,9 +16,34 @@ Any Samsung account holder can authorize using the built-in client ID without re
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
 | `scene`          | Samsung SmartThings scene — execute with a switch channel |
 | `airConditioner` | Samsung SmartThings airconditioner |
+| `dryer`          | Samsung tumble dryer (beta) |
 | `refrigerator`   | Samsung refrigerator (beta — built from three status dumps in issue #3, awaiting a tester; one channel group per compartment) |
 
-> Additional device types (dryer, dishwasher, etc.) can be added by contributing channel mappings.
+> Additional device types (dishwasher, etc.) can be added by contributing channel mappings.
+
+---
+
+## Installation & Upgrading
+
+This binding is distributed as a single JAR that you drop into openHAB's `addons/` folder.
+
+**Installing:** copy `org.openhab.binding.smartthingscloud-*.jar` into `<OPENHAB_CONF>/addons/`.
+openHAB hot-loads it automatically.
+
+**Upgrading (important):** always **remove the previous JAR first**. Never keep two versions
+of the binding in `addons/` at the same time — both share the same bundle symbolic name
+(`org.openhab.binding.smartthingscloud`), and two copies create an OSGi conflict where the
+binding appears installed but **no thing types register** (the "No thing types can be added
+with this binding" message). To upgrade cleanly:
+
+1. Delete the old `org.openhab.binding.smartthingscloud-*.jar` from `addons/`.
+2. Copy in the new JAR (only one must be present).
+3. If thing types still do not appear, clear the cache and restart:
+   `openhab-cli stop && openhab-cli clean-cache && openhab-cli start`.
+
+You can verify a healthy install in the Karaf console (`openhab-cli console`):
+`bundle:list -s | grep -i smartthings` — there must be exactly **one** entry and its state
+must be **Active**. If it is not, `bundle:diag <id>` shows what is missing.
 
 ---
 
@@ -182,6 +207,10 @@ Bridge smartthingscloud:account:myaccount "Samsung SmartThings" {
         deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
         pollingIntervalSeconds = 60
     ]
+    Thing dryer mydryer "My Tumble Dryer" [
+        deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        pollingIntervalSeconds = 30
+    ]
     Thing refrigerator myfridge "Kitchen Fridge" [
         deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
         pollingIntervalSeconds = 60
@@ -259,6 +288,15 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 
 ---
 
+## Dryer Configuration Parameters
+
+| Parameter                | Type    | Required | Default | Description |
+|--------------------------|---------|----------|---------|-------------|
+| `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID. See [Finding Your Device ID](#finding-your-device-id). |
+| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 10, Max: 300. |
+
+---
+
 ## Refrigerator Configuration Parameters
 
 | Parameter                | Type    | Required | Default | Description |
@@ -313,6 +351,57 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 > **Note on capability namespaces:** Samsung reports state through `samsungce.*` capabilities (read-only).
 > Write commands must target the standard `washerOperatingState` capability — not `samsungce.washerOperatingState`.
 > This is a quirk of the Samsung SmartThings API.
+
+---
+
+## Dryer Channels
+
+Confirmed against a live Samsung DV5000T status dump. The dryer handler mirrors the washer
+architecture — Samsung reports state through `samsungce.*` capabilities, while write commands
+target the standard (non-`samsungce`) capability.
+
+### State channels (read-only)
+
+| Channel ID          | Type          | Source capability (read)                                  | Description |
+|---------------------|---------------|-----------------------------------------------------------|-------------|
+| `machineState`      | String        | `dryerOperatingState.machineState`                        | Machine state: `run`, `pause`, `stop` |
+| `jobState`          | String        | `dryerOperatingState.dryerJobState`                       | Cycle phase: `drying`, `cooling`, `finished`, `none` |
+| `completionTime`    | DateTime      | `dryerOperatingState.completionTime`                      | Expected finish time (falls back to `remaining`-derived) |
+| `running`           | Switch        | derived from `jobState`                                   | `ON` when actively running (jobState not `none`/`finish`/`stopped`) |
+| `operatingState`    | String        | `samsungce.dryerOperatingState.operatingState`            | Detailed operating state: `ready`, `running`, `paused` |
+| `remaining`         | Number        | `samsungce.dryerOperatingState.remainingTime`             | Minutes remaining |
+| `remainingTimeStr`  | String        | `samsungce.dryerOperatingState.remainingTimeStr`          | Remaining time formatted as `HH:MM` |
+| `progress`          | Number        | `samsungce.dryerOperatingState.progress`                  | Dry cycle progress (0–100 %) — only populated while running |
+| `remoteEnabled`     | Switch        | `remoteControlStatus.remoteControlEnabled`                | `ON` when remote control is allowed |
+| `watt`              | Number:Power  | `powerConsumptionReport.powerConsumption.power`           | Current power consumption (W) |
+| `kwh`               | Number:Energy | `powerConsumptionReport.powerConsumption.energy`          | Accumulated energy usage (kWh, converted from Wh) |
+| `mode`              | String        | `custom.supportedOptions.course`                          | Active dry program code |
+| `supportedCourses`  | String        | `custom.supportedOptions.supportedCourses`                | Comma-separated list of supported dry programs |
+| `currentCycle`      | String        | `samsungce.dryerCycle.dryerCycle`                         | Active program code (e.g. `Table_03_Course_16` → `16`) — use MAP transform for display |
+| `dryLevel`          | String        | `custom.dryerDryLevel.dryerDryLevel`                      | Selected dry level |
+| `dryingTemperature` | String        | `samsungce.dryerDryingTemperature.dryingTemperature`      | Drying temperature (may be disabled on some models) |
+| `dryingTime`        | String        | `samsungce.dryerDryingTime.dryingTime`                    | Drying time (minutes) |
+| `wrinklePrevent`    | Switch        | `custom.dryerWrinklePrevent.dryerWrinklePrevent`          | `ON` when wrinkle prevent is active |
+| `kidsLock`          | Switch        | `samsungce.kidsLock.lockState`                            | `ON` when child lock is active (locked) |
+| `delayEnd`          | Number        | `samsungce.dryerDelayEnd.remainingTime`                   | Delay-end countdown remaining (minutes) |
+| `updateAvailable`   | Switch        | `samsungce.softwareUpdate.newVersionAvailable`            | `ON` when a firmware update is available |
+
+### Control channels (read/write)
+
+| Channel ID          | Type   | Write capability                                             | Description |
+|---------------------|--------|-------------------------------------------------------------|-------------|
+| `machineState`      | String | `dryerOperatingState` → `setMachineState`                   | Send `run`, `pause`, or `stop` |
+| `power`             | Switch | `switch` → `on` / `off`                                     | Remote power on/off |
+| `mode`              | String | `samsungce.dryerCycle` → `setDryerCycle`                    | Set dry program code |
+| `dryLevel`          | String | `custom.dryerDryLevel` → `setDryerDryLevel`                 | Set dry level |
+| `dryingTemperature` | String | `samsungce.dryerDryingTemperature` → `setDryerDryingTemperature` | Set drying temperature |
+| `dryingTime`        | String | `samsungce.dryerDryingTime` → `setDryerDryingTime`         | Set drying time (minutes) |
+| `wrinklePrevent`    | Switch | `custom.dryerWrinklePrevent` → `setDryerWrinklePrevent`    | Enable/disable wrinkle prevent |
+
+> **Note on capability namespaces:** As with the washer, `machineState` is *read* from
+> `samsungce`/standard capabilities but *written* via the standard `dryerOperatingState`
+> capability. Program/settings writes (`setDryerCycle`, `setDryerDryLevel`, etc.) target the
+> `samsungce.*` / `custom.*` capability that owns each attribute.
 
 ---
 
