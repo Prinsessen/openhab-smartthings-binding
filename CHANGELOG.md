@@ -7,14 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-- Combo washer/dryer (1.7.0-beta.4, issue #6): `cycleType` comes from the
-  scheduled phases (wash / rinse / spin and drying -> allInOne). Samsung's own
-  `samsungce.washerCycle.cycleType` said `dryingOnly` all through the washing
-  phase of a wash+dry on shabetai's machine; it is used only when there is no
-  plan. `washingProgress` / `dryingProgress` stay NULL on models that do not
-  fill them (the cloud sends null).
-
 ### Added
 - `dryer` thing type (Samsung tumble dryers; issue #1).
 - Combo washer/dryer support on the `washer` thing: `cycleType`, `jobPhase`,
@@ -22,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dryingTime`, populated when the machine has the dryer capabilities (issue #6).
 
 ### Fixed
+- Combo washer/dryer (1.7.0-beta.4, issue #6): `cycleType` comes from the
+  scheduled phases (wash / rinse / spin and drying -> allInOne). Samsung's own
+  `samsungce.washerCycle.cycleType` said `dryingOnly` all through the washing
+  phase of a wash+dry on shabetai's machine; it is used only when there is no
+  plan. `washingProgress` / `dryingProgress` stay NULL on models that do not
+  fill them (the cloud sends null).
 - Main UI listed the binding with "No thing types can be added": the add-on
   descriptor id was `binding-smartthingscloud` instead of `smartthingscloud`
   (issue #1).
