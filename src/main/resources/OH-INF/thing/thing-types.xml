@@ -731,8 +731,9 @@
 	<channel-type id="washer-cycle-type">
 		<item-type>String</item-type>
 		<label>Cycle Type</label>
-		<description>What the selected cycle does on an all-in-one machine: allInOne, washingOnly, dryingOnly
-			(samsungce.washerCycle.cycleType)</description>
+		<description>What the selected cycle does on an all-in-one machine: allInOne, washingOnly, dryingOnly.
+			From the scheduled phases; samsungce.washerCycle.cycleType only when there is no plan (it is not
+			always the selected cycle)</description>
 		<state readOnly="true">
 			<options>
 				<option value="allInOne">Wash and dry</option>

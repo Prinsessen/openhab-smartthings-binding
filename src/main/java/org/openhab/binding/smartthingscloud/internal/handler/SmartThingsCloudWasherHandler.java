@@ -241,6 +241,38 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
 
     // ── JSON parsing ──────────────────────────────────────────────────────────
 
+    /** The cycle type the scheduled phases of this poll describe, if any (set and used within one parse). */
+    private @Nullable String plannedCycleType;
+
+    /**
+     * allInOne, washingOnly or dryingOnly from the scheduled phases (wash / rinse / spin and drying), or null when
+     * there is no plan or it names neither.
+     */
+    static @Nullable String cycleTypeOf(@Nullable JsonElement phases) {
+        if (phases == null || !phases.isJsonArray()) {
+            return null;
+        }
+        boolean wash = false;
+        boolean dry = false;
+        for (JsonElement p : phases.getAsJsonArray()) {
+            if (!p.isJsonObject()) {
+                continue;
+            }
+            JsonObject po = p.getAsJsonObject();
+            JsonElement n = po.has("phaseName") ? po.get("phaseName") : po.get("jobName");
+            if (n == null || !n.isJsonPrimitive()) {
+                continue;
+            }
+            String name = n.getAsString().toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("dry")) {
+                dry = true;
+            } else if (name.contains("wash") || name.contains("rins") || name.contains("spin")) {
+                wash = true;
+            }
+        }
+        return wash && dry ? "allInOne" : wash ? "washingOnly" : dry ? "dryingOnly" : null;
+    }
+
     /**
      * Parses the /components/main/status response and updates channels.
      *
@@ -248,7 +280,7 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
      * Top level is a map of capabilityId → { attributeName → {value, timestamp} }.
      * Capability names confirmed against live Samsung washer API response.
      */
-    private void parseAndUpdate(String json) {
+    void parseAndUpdate(String json) {
         JsonObject root = gson.fromJson(json, JsonObject.class);
         if (root == null) {
             logger.warn("Null root in SmartThings status response");
@@ -308,6 +340,7 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
             if (phases == null || !phases.isJsonArray()) {
                 phases = attrValue(wos, "scheduledJobs");
             }
+            plannedCycleType = cycleTypeOf(phases);
             if (phases != null && phases.isJsonArray()) {
                 StringBuilder sb = new StringBuilder();
                 for (JsonElement p : phases.getAsJsonArray()) {
@@ -334,12 +367,17 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
         // (allInOne / washingOnly / dryingOnly) and the dryer capabilities sit on
         // the same component. custom.dryerDryLevel holds either a level word
         // (none, cupboard) or the drying time in minutes as a string.
+        // Samsung's own cycleType is not the selected cycle: shabetai's machine said dryingOnly all through the
+        // washing phase of a wash+dry (issue #6, 2026-11-04) and washingOnly with drying scheduled. The scheduled
+        // phases are right, so they decide; Samsung's word only when there is no plan.
         JsonObject cycleCap = getCapability(root, "samsungce.washerCycle");
-        if (cycleCap != null) {
-            String cycleType = strVal(cycleCap, "cycleType");
-            if (cycleType != null) {
-                updateState(CHANNEL_CYCLE_TYPE, new StringType(cycleType));
-            }
+        String cycleType = plannedCycleType;
+        if (cycleType == null && cycleCap != null) {
+            cycleType = strVal(cycleCap, "cycleType");
+        }
+        plannedCycleType = null;
+        if (cycleType != null) {
+            updateState(CHANNEL_CYCLE_TYPE, new StringType(cycleType));
         }
         JsonObject dryLevel = getCapability(root, "custom.dryerDryLevel");
         if (dryLevel != null) {
