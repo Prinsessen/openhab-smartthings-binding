@@ -320,8 +320,8 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `cycleType`       | String | R   | derived from `scheduledPhases`; else `samsungce.washerCycle.cycleType` | allInOne, washingOnly, dryingOnly. Samsung's own `cycleType` said `dryingOnly` all through the washing phase of a wash+dry (issue #6), so the plan decides |
 | `jobPhase`        | String | R   | `samsungce.washerOperatingState.washerJobPhase` | Samsung's finer phase word |
 | `scheduledPhases` | String | R   | `samsungce.washerOperatingState.scheduledPhases` | "washing 45m, drying 115m" |
-| `washingProgress` | Number | R   | `samsungce.washerOperatingState.washingProgress` | percent, while washing |
-| `dryingProgress`  | Number | R   | `samsungce.washerOperatingState.dryingProgress` | percent, while drying |
+| `washingProgress` | Number | R   | `samsungce.washerOperatingState.washingProgress` | percent, while washing. NULL on models whose cloud sends null (seen on an all-in-one, issue #6); `progress` and `jobPhase` still work |
+| `dryingProgress`  | Number | R   | `samsungce.washerOperatingState.dryingProgress` | percent, while drying. NULL on the same models |
 | `dryLevel`        | String | R/W | `custom.dryerDryLevel` / `setDryerDryLevel` | none, cupboard, or drying minutes: 30, 60, 90, 120, 180, 240 |
 | `dryingTime`      | String | R/W | `samsungce.dryerDryingTime` / `setDryerDryingTime` | only on machines that report it (null on the tested combo) |
 
