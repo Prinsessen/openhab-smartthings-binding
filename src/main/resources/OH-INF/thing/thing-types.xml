@@ -756,6 +756,8 @@
 		<description>The whole appliance: door, Power Cool / Power Freeze, vacation mode, energy, water filter.</description>
 		<channels>
 			<channel id="door" typeId="fridge-door"/>
+			<channel id="doorLastOpened" typeId="fridge-door-last-opened"/>
+			<channel id="doorLastClosed" typeId="fridge-door-last-closed"/>
 			<channel id="powerCool" typeId="power-cool"/>
 			<channel id="powerFreeze" typeId="power-freeze"/>
 			<channel id="vacationMode" typeId="vacation-mode"/>
@@ -773,6 +775,8 @@
 		<description>One compartment: its door, temperature and setpoint with the allowed range.</description>
 		<channels>
 			<channel id="door" typeId="fridge-door"/>
+			<channel id="doorLastOpened" typeId="fridge-door-last-opened"/>
+			<channel id="doorLastClosed" typeId="fridge-door-last-closed"/>
 			<channel id="temperature" typeId="fridge-temperature"/>
 			<channel id="setpoint" typeId="fridge-setpoint"/>
 			<channel id="setpointMin" typeId="fridge-setpoint-min"/>
@@ -786,6 +790,22 @@
 		<description>OPEN while the door is open (contactSensor.contact)</description>
 		<category>Door</category>
 		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="fridge-door-last-opened">
+		<item-type>DateTime</item-type>
+		<label>Door Last Opened</label>
+		<description>When the door was last opened (the time SmartThings stamped on contactSensor.contact = open)</description>
+		<category>Time</category>
+		<state readOnly="true" pattern="%1$tY-%1$tm-%1$td %1$tH:%1$tM:%1$tS"/>
+	</channel-type>
+
+	<channel-type id="fridge-door-last-closed">
+		<item-type>DateTime</item-type>
+		<label>Door Last Closed</label>
+		<description>When the door was last closed (the time SmartThings stamped on contactSensor.contact = closed)</description>
+		<category>Time</category>
+		<state readOnly="true" pattern="%1$tY-%1$tm-%1$td %1$tH:%1$tM:%1$tS"/>
 	</channel-type>
 
 	<channel-type id="fridge-temperature">

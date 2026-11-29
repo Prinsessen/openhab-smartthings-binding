@@ -90,6 +90,8 @@ public class SmartThingsCloudBindingConstants {
     public static final String GROUP_CVROOM = "cvroom";
     public static final String GROUP_ONEDOOR = "onedoor";
     public static final String CHANNEL_DOOR = "door";
+    public static final String CHANNEL_DOOR_LAST_OPENED = "doorLastOpened";
+    public static final String CHANNEL_DOOR_LAST_CLOSED = "doorLastClosed";
     public static final String CHANNEL_FRIDGE_TEMPERATURE = "temperature";
     public static final String CHANNEL_SETPOINT = "setpoint";
     public static final String CHANNEL_SETPOINT_MIN = "setpointMin";

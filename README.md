@@ -445,6 +445,8 @@ Channel ids are `<group>#<channel>`, e.g. `smartthingscloud:refrigerator:myaccou
 | Channel ID              | Type                 | R/W | Source capability | Description |
 |-------------------------|----------------------|-----|-------------------|-------------|
 | `main#door`             | Contact              | R   | `contactSensor.contact` | `OPEN` while a door is open |
+| `main#doorLastOpened`   | DateTime             | R   | `contactSensor.contact` timestamp | When a door was last opened (see below) |
+| `main#doorLastClosed`   | DateTime             | R   | `contactSensor.contact` timestamp | When a door was last closed |
 | `main#powerCool`        | Switch               | R/W | `samsungce.powerCool.activated` (fallback `refrigeration.rapidCooling`); written as `refrigeration.setRapidCooling` | Power Cool |
 | `main#powerFreeze`      | Switch               | R/W | `samsungce.powerFreeze.activated` (fallback `refrigeration.rapidFreezing`); written as `refrigeration.setRapidFreezing` | Power Freeze |
 | `main#vacationMode`     | Switch               | R/W | `samsungce.fridgeVacationMode.vacationMode` / `setVacationMode` | Vacation mode |
@@ -460,10 +462,17 @@ Channel ids are `<group>#<channel>`, e.g. `smartthingscloud:refrigerator:myaccou
 | Channel ID                  | Type               | R/W | Source capability | Description |
 |-----------------------------|--------------------|-----|-------------------|-------------|
 | `<group>#door`              | Contact            | R   | `contactSensor.contact` | This compartment's door |
+| `<group>#doorLastOpened`    | DateTime           | R   | `contactSensor.contact` timestamp | When this door was last opened |
+| `<group>#doorLastClosed`    | DateTime           | R   | `contactSensor.contact` timestamp | When this door was last closed |
 | `<group>#temperature`       | Number:Temperature | R   | `temperatureMeasurement.temperature` | Measured temperature; unit from the fridge (°C or °F) |
 | `<group>#setpoint`          | Number:Temperature | R/W | `thermostatCoolingSetpoint.coolingSetpoint` / `setCoolingSetpoint` | Target temperature. A command in the other unit is converted before it is sent |
 | `<group>#setpointMin`       | Number:Temperature | R   | `thermostatCoolingSetpoint.coolingSetpointRange.minimum`, else `custom.thermostatSetpointControl.minimumSetpoint` | Lowest accepted setpoint (e.g. cooler 1 °C, freezer -23 °C) |
 | `<group>#setpointMax`       | Number:Temperature | R   | `...maximum` / `...maximumSetpoint` | Highest accepted setpoint (e.g. cooler 7 °C, freezer -15 °C) |
+
+**Door times** (1.9.0-beta.2): SmartThings stamps every attribute with the time it was reported, so an open door
+gives the time it opened and a closed one the time it closed; the other channel keeps its last value. The fridge
+is polled (60 s by default), so a door opened and closed again between two polls shows only as a new close time.
+A thing made with an earlier beta gets the new channels by itself when the new JAR starts it (logged at INFO).
 
 Not mapped, on purpose: the ice makers, pantries, scales, the camera (`samsungce.viewInside` lists a
 `fileId` with no documented download endpoint) and the Family Hub's speaker (not in the API).

@@ -6,10 +6,18 @@
 package org.openhab.binding.smartthingscloud.internal.handler;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.openhab.binding.smartthingscloud.SmartThingsCloudBindingConstants.*;
+
+import java.time.Instant;
+import java.util.List;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 import org.openhab.binding.smartthingscloud.internal.handler.SmartThingsCloudRefrigeratorHandler.Snapshot;
+import org.mockito.ArgumentCaptor;
+import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
@@ -17,6 +25,14 @@ import org.openhab.core.library.types.QuantityType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.ImperialUnits;
 import org.openhab.core.library.unit.SIUnits;
+import org.openhab.core.thing.ChannelGroupUID;
+import org.openhab.core.thing.ChannelUID;
+import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingTypeUID;
+import org.openhab.core.thing.ThingUID;
+import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.builder.ChannelBuilder;
+import org.openhab.core.thing.binding.builder.ThingBuilder;
 
 /**
  * The refrigerator's status parsing, replayed from the shape of the three dumps in issue #3 (values as
@@ -161,5 +177,80 @@ public class SmartThingsCloudRefrigeratorHandlerTest {
         assertNull(SmartThingsCloudRefrigeratorHandler.commandBody("main", "watt", new DecimalType(1), null));
         assertNull(SmartThingsCloudRefrigeratorHandler.commandBody("cooler", "temperature", new DecimalType(1), null));
         assertNull(SmartThingsCloudRefrigeratorHandler.commandBody(null, "setpoint", new DecimalType(1), null));
+    }
+
+    // Issue #3, 2026-11-29 (Jagohu): "I'm also missing the last open/close times of the doors". SmartThings
+    // stamps every attribute; the dump of 2026-10-31 has "contact": {"value": "closed", "timestamp": "..."}.
+    private static final String DOORS_WITH_TIMES = """
+            {"components": {
+              "main": {"contactSensor": {"contact": {"value": "closed", "timestamp": "2026-10-31T21:41:31.630Z"}}},
+              "cooler": {"contactSensor": {"contact": {"value": "open", "timestamp": "2026-10-31T21:45:02.001Z"}}},
+              "freezer": {"contactSensor": {"contact": {"value": "closed"}}}
+            }}
+            """;
+
+    @Test
+    public void aClosedDoorGivesItsCloseTimeAndAnOpenOneItsOpenTime() {
+        Snapshot s = SmartThingsCloudRefrigeratorHandler.parse(DOORS_WITH_TIMES);
+        assertEquals(Instant.parse("2026-10-31T21:41:31.630Z"),
+                ((DateTimeType) s.states.get("main#doorLastClosed")).getInstant());
+        assertNull(s.states.get("main#doorLastOpened"), "the other time keeps its last value");
+        assertEquals(Instant.parse("2026-10-31T21:45:02.001Z"),
+                ((DateTimeType) s.states.get("cooler#doorLastOpened")).getInstant());
+        assertNull(s.states.get("cooler#doorLastClosed"));
+    }
+
+    @Test
+    public void aDoorWithoutATimestampGivesNoTime() {
+        Snapshot s = SmartThingsCloudRefrigeratorHandler.parse(DOORS_WITH_TIMES);
+        assertEquals(OpenClosedType.CLOSED, s.states.get("freezer#door"));
+        assertNull(s.states.get("freezer#doorLastClosed"));
+        assertNull(s.states.get("freezer#doorLastOpened"));
+    }
+
+    // A thing made in the UI with 1.9.0-beta.1 has no door-time channels; the new JAR must add them, or the
+    // tester never sees them without deleting the thing (and its links).
+    @Test
+    public void aThingFromAnEarlierBetaGetsTheNewChannels() {
+        ThingUID uid = new ThingUID(BINDING_ID, "refrigerator", "fridge");
+        Thing thing = ThingBuilder.create(new ThingTypeUID(BINDING_ID, "refrigerator"), uid)
+                .withChannel(ChannelBuilder.create(new ChannelUID(uid, "main#door"), "Contact").build()).build();
+        ThingHandlerCallback callback = mock(ThingHandlerCallback.class);
+        when(callback.createChannelBuilders(any(), any())).thenAnswer(inv -> {
+            ChannelGroupUID group = inv.getArgument(0);
+            return List.of(ChannelBuilder.create(new ChannelUID(group, "door"), "Contact"),
+                    ChannelBuilder.create(new ChannelUID(group, "doorLastOpened"), "DateTime"),
+                    ChannelBuilder.create(new ChannelUID(group, "doorLastClosed"), "DateTime"));
+        });
+        SmartThingsCloudRefrigeratorHandler handler = new SmartThingsCloudRefrigeratorHandler(thing);
+        handler.setCallback(callback);
+
+        handler.ensureAllChannels();
+
+        ArgumentCaptor<Thing> updated = ArgumentCaptor.forClass(Thing.class);
+        verify(callback).thingUpdated(updated.capture());
+        Thing t = updated.getValue();
+        assertNotNull(t.getChannel("main#doorLastOpened"));
+        assertNotNull(t.getChannel("cooler#doorLastClosed"));
+        assertEquals(15, t.getChannels().size(), "5 groups x 3, the door kept once");
+    }
+
+    @Test
+    public void aThingWithEveryChannelIsLeftAlone() {
+        ThingUID uid = new ThingUID(BINDING_ID, "refrigerator", "fridge");
+        Thing thing = ThingBuilder.create(new ThingTypeUID(BINDING_ID, "refrigerator"), uid)
+                .withChannel(ChannelBuilder.create(new ChannelUID(uid, "main#door"), "Contact").build()).build();
+        ThingHandlerCallback callback = mock(ThingHandlerCallback.class);
+        when(callback.createChannelBuilders(any(), any())).thenAnswer(inv -> {
+            ChannelGroupUID group = inv.getArgument(0);
+            return GROUP_MAIN.equals(group.getId()) ? List.of(ChannelBuilder.create(new ChannelUID(group, "door"), "Contact"))
+                    : List.of();
+        });
+        SmartThingsCloudRefrigeratorHandler handler = new SmartThingsCloudRefrigeratorHandler(thing);
+        handler.setCallback(callback);
+
+        handler.ensureAllChannels();
+
+        verify(callback, never()).thingUpdated(any());
     }
 }

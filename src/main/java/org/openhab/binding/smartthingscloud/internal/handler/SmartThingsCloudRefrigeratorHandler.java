@@ -7,6 +7,10 @@ package org.openhab.binding.smartthingscloud.internal.handler;
 
 import static org.openhab.binding.smartthingscloud.SmartThingsCloudBindingConstants.*;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +25,7 @@ import javax.measure.quantity.Temperature;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.OpenClosedType;
@@ -29,12 +34,17 @@ import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.ImperialUnits;
 import org.openhab.core.library.unit.SIUnits;
 import org.openhab.core.thing.Bridge;
+import org.openhab.core.thing.Channel;
+import org.openhab.core.thing.ChannelGroupUID;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandler;
+import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.builder.ChannelBuilder;
+import org.openhab.core.thing.type.ChannelGroupTypeUID;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
 import org.openhab.core.types.State;
@@ -87,6 +97,7 @@ public class SmartThingsCloudRefrigeratorHandler extends BaseThingHandler {
 
     /** The compartment groups the thing type declares. The fridge says which of them exist. */
     static final List<String> COMPARTMENTS = List.of(GROUP_COOLER, GROUP_FREEZER, GROUP_CVROOM, GROUP_ONEDOOR);
+    static final List<String> GROUPS = List.of(GROUP_MAIN, GROUP_COOLER, GROUP_FREEZER, GROUP_CVROOM, GROUP_ONEDOOR);
 
     private static final String CMD_SETPOINT_FMT = "{\"commands\":[{\"component\":\"%s\",\"capability\":\"thermostatCoolingSetpoint\",\"command\":\"setCoolingSetpoint\",\"arguments\":[%s]}]}";
     private static final String CMD_RAPID_COOLING_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"refrigeration\",\"command\":\"setRapidCooling\",\"arguments\":[\"%s\"]}]}";
@@ -113,8 +124,45 @@ public class SmartThingsCloudRefrigeratorHandler extends BaseThingHandler {
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Device ID is not configured");
             return;
         }
+        ensureAllChannels();
         updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.NONE, "Waiting for first poll");
         schedulePoll(config.pollingIntervalSeconds);
+    }
+
+    /**
+     * Adds the channels the thing type declares and the thing lacks. A thing made in the UI keeps the channels it
+     * was created with, so one made with an earlier beta would never get a channel added later (the door times,
+     * 1.9.0-beta.2); and a JAR replace can rebuild a .things thing before the channel types exist, with none.
+     */
+    void ensureAllChannels() {
+        ThingHandlerCallback callback = getCallback();
+        if (callback == null) {
+            return;
+        }
+        List<Channel> channels = new ArrayList<>(getThing().getChannels());
+        List<String> added = new ArrayList<>();
+        for (String group : GROUPS) {
+            String typeId = GROUP_MAIN.equals(group) ? "refrigerator-main" : "refrigerator-compartment";
+            List<ChannelBuilder> builders;
+            try {
+                builders = callback.createChannelBuilders(new ChannelGroupUID(getThing().getUID(), group),
+                        new ChannelGroupTypeUID(BINDING_ID, typeId));
+            } catch (RuntimeException e) {
+                logger.debug("No channel builders for group {}: {}", group, e.getMessage());
+                continue;
+            }
+            for (ChannelBuilder b : builders) {
+                Channel c = b.build();
+                if (getThing().getChannel(c.getUID()) == null) {
+                    channels.add(c);
+                    added.add(c.getUID().getId());
+                }
+            }
+        }
+        if (!added.isEmpty()) {
+            updateThing(editThing().withChannels(channels).build());
+            logger.info("Added {} channel(s) the thing did not have: {}", added.size(), String.join(", ", added));
+        }
     }
 
     @Override
@@ -290,10 +338,7 @@ public class SmartThingsCloudRefrigeratorHandler extends BaseThingHandler {
                 stringList(attrValue(cap(main, "custom.disabledCapabilities"), "disabledCapabilities")));
         String prefix = GROUP_MAIN + "#";
 
-        String contact = strVal(enabled(main, "contactSensor", disabled), "contact");
-        if (contact != null) {
-            snap.states.put(prefix + CHANNEL_DOOR, "open".equalsIgnoreCase(contact) ? OpenClosedType.OPEN : OpenClosedType.CLOSED);
-        }
+        parseDoor(enabled(main, "contactSensor", disabled), prefix, snap);
 
         // Power Cool / Power Freeze: Samsung's own capability first, the standard refrigeration one as fallback
         JsonObject refrigeration = enabled(main, "refrigeration", disabled);
@@ -350,10 +395,7 @@ public class SmartThingsCloudRefrigeratorHandler extends BaseThingHandler {
                 stringList(attrValue(cap(comp, "custom.disabledCapabilities"), "disabledCapabilities")));
         String prefix = name + "#";
 
-        String contact = strVal(enabled(comp, "contactSensor", disabled), "contact");
-        if (contact != null) {
-            snap.states.put(prefix + CHANNEL_DOOR, "open".equalsIgnoreCase(contact) ? OpenClosedType.OPEN : OpenClosedType.CLOSED);
-        }
+        parseDoor(enabled(comp, "contactSensor", disabled), prefix, snap);
 
         JsonObject tm = enabled(comp, "temperatureMeasurement", disabled);
         JsonObject tcs = enabled(comp, "thermostatCoolingSetpoint", disabled);
@@ -402,6 +444,45 @@ public class SmartThingsCloudRefrigeratorHandler extends BaseThingHandler {
 
     private static @Nullable JsonObject cap(@Nullable JsonObject component, String capabilityId) {
         return component == null ? null : obj(component, capabilityId);
+    }
+
+    /**
+     * The door, and when it was last opened or closed: SmartThings stamps every attribute with the time it was
+     * reported, so an open door gives the time it opened and a closed one the time it closed. The other channel
+     * keeps its last value. A door opened and closed again between two polls shows only as a new close time.
+     */
+    private static void parseDoor(@Nullable JsonObject contactSensor, String prefix, Snapshot snap) {
+        String contact = strVal(contactSensor, "contact");
+        if (contact == null) {
+            return;
+        }
+        boolean open = "open".equalsIgnoreCase(contact);
+        snap.states.put(prefix + CHANNEL_DOOR, open ? OpenClosedType.OPEN : OpenClosedType.CLOSED);
+        Instant at = attrTime(contactSensor, "contact");
+        if (at != null) {
+            snap.states.put(prefix + (open ? CHANNEL_DOOR_LAST_OPENED : CHANNEL_DOOR_LAST_CLOSED),
+                    new DateTimeType(at.atZone(ZoneId.systemDefault())));
+        }
+    }
+
+    /** The attribute's {@code timestamp} (ISO-8601, UTC), or null when it has none or it does not parse. */
+    static @Nullable Instant attrTime(@Nullable JsonObject capability, String attribute) {
+        if (capability == null) {
+            return null;
+        }
+        JsonElement attr = capability.get(attribute);
+        if (attr == null || !attr.isJsonObject()) {
+            return null;
+        }
+        JsonElement t = attr.getAsJsonObject().get("timestamp");
+        if (t == null || !t.isJsonPrimitive()) {
+            return null;
+        }
+        try {
+            return Instant.parse(t.getAsString());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** The capability, unless the component lists it as disabled. */
