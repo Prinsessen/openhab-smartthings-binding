@@ -11,7 +11,7 @@ Any Samsung account holder can authorize using the built-in client ID without re
 | openHAB | binding | branch |
 |---|---|---|
 | 5.3 and its snapshots/milestones | 2.0.x | `openhab-5.3` |
-| 5.0 - 5.2 | 1.6.x | `main` |
+| 5.0 - 5.2 | 1.7.x | `main` |
 
 openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the authorization page was registered with; a binding built for one does not start on the other.
 
@@ -19,7 +19,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 
 | Thing type    | Description |
 |---------------|-------------|
-| `washer`         | Samsung washing machine |
+| `washer`         | Samsung washing machine, incl. combo washer/dryers |
 | `television`     | Samsung Smart TV |
 | `presence`       | Samsung mobile phone / SmartThings presence sensor |
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
@@ -731,6 +731,22 @@ Contributions via pull request are welcome.
 ---
 
 ## Changelog
+
+### v1.7.0 (2026-12-10)
+
+**Washer - combo washer/dryers** (issue #6, tested by [@shabetai](https://github.com/shabetai))
+
+- New channels on the `washer` thing: `cycleType`, `jobPhase`, `scheduledPhases`, `washingProgress`, `dryingProgress`, `dryLevel`, `dryingTime` - see [Combo washer/dryer channels](#combo-washerdryer-channels). On a plain washer they stay undefined.
+- A washer thing created in Main UI keeps its old channel list: delete it and add it again with the same ID to get the new channels. Things in a `.things` file get them when the file is loaded again (save it once, or restart openHAB).
+
+**Fixes**
+
+- Main UI showed "No thing types can be added with this binding" (issue #1).
+- Washer `completionTime` moved forward a little at every poll; it now changes only when the remaining minutes do.
+
+Washer channel count: 29 → 36.
+
+---
 
 ### v1.6.0 (2026-08-08)
 

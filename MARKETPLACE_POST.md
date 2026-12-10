@@ -4,7 +4,7 @@
 | type | binding |
 | author | Nanna Agesen |
 | version range | \[5.0.0;5.3.0) |
-| download | [org.openhab.binding.smartthingscloud-1.6.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.6.0/org.openhab.binding.smartthingscloud-1.6.0.jar) |
+| download | [org.openhab.binding.smartthingscloud-1.7.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.7.0/org.openhab.binding.smartthingscloud-1.7.0.jar) |
 
 # Samsung SmartThings Cloud Binding
 
@@ -21,7 +21,7 @@ Authorization uses **OAuth2 PKCE** (the same flow as the official SmartThings CL
 | Thing Type | Description |
 |----|-----|
 | `account` (Bridge) | Samsung SmartThings account — manages OAuth2 tokens |
-| `washer` | Samsung washing machine |
+| `washer` | Samsung washing machine, incl. combo washer/dryers |
 | `television` | Samsung Smart TV |
 | `presence` | SmartThings phone / presence sensor |
 | `lightSensor` | SmartThings illuminance sensor |
@@ -74,6 +74,18 @@ Authorization uses **OAuth2 PKCE** (the same flow as the official SmartThings CL
 | `volume` | Number | End-of-cycle buzzer volume: 0=off, 1–3 |
 | `extraCare` | String | Extra Care mode (`off`, `manual`, `userLocationBased`) |
 | `extraCareLocation` | String | Extra Care location (`indoor`, `outdoor`) |
+
+### Washer — Combo washer/dryers (undefined on a plain washer)
+
+| Channel | Type | Description |
+|----|----|----|
+| `cycleType` | String | `allInOne`, `washingOnly` or `dryingOnly` |
+| `jobPhase` | String | Samsung's finer phase word |
+| `scheduledPhases` | String | The plan, e.g. `washing 45m, drying 115m` |
+| `washingProgress` | Number | Percent, while washing (undefined on some models) |
+| `dryingProgress` | Number | Percent, while drying (undefined on some models) |
+| `dryLevel` | String | Read/write: `none`, `cupboard` or drying minutes |
+| `dryingTime` | String | Read/write, only on machines that report it |
 
 ### Washer — Energy totals (read-only)
 
@@ -248,8 +260,8 @@ The binding reuses the `clientId` from the open-source SmartThings CLI — a cli
 
 This is a **beta release**. The following thing types are currently implemented:
 
-- ✅ `washer` — Samsung washing machine (26 channels)
-- ✅ `television` — Samsung Smart TV (12 channels — power, volume, mute, input, channel, picture/sound mode, app ID, channel up/down, supported inputs/modes)
+- ✅ `washer` — Samsung washing machine (36 channels), incl. combo washer/dryers (tested by [@shabetai](https://github.com/shabetai))
+- ✅ `television` — Samsung Smart TV (18 channels — power, volume, mute, input, channel, picture/sound mode, app ID, channel up/down, supported inputs/modes)
 - ✅ `presence` — SmartThings phone / arrival sensor
 - ✅ `lightSensor` — illuminance (lux) + brightness level
 - ✅ `scene` — execute any SmartThings scene via a Switch channel
@@ -267,11 +279,11 @@ Still planned:
 
 ## Resources
 
-* **Download JAR:** [org.openhab.binding.smartthingscloud-1.6.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.6.0/org.openhab.binding.smartthingscloud-1.6.0.jar)
-* **For openHAB 5.3 (beta):** [org.openhab.binding.smartthingscloud-2.0.0-beta.1.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v2.0.0-beta.1/org.openhab.binding.smartthingscloud-2.0.0-beta.1.jar) - 1.6.0 does not start on 5.3 (Jetty 12 / Jakarta EE 10)
+* **Download JAR:** [org.openhab.binding.smartthingscloud-1.7.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.7.0/org.openhab.binding.smartthingscloud-1.7.0.jar)
+* **For openHAB 5.3 (beta):** [org.openhab.binding.smartthingscloud-2.0.0-beta.1.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v2.0.0-beta.1/org.openhab.binding.smartthingscloud-2.0.0-beta.1.jar) - 1.7.0 does not start on 5.3 (Jetty 12 / Jakarta EE 10)
 * **Source Code:** [github.com/Prinsessen/openhab-smartthings-binding](https://github.com/Prinsessen/openhab-smartthings-binding)
 * **Full Documentation:** [README.md](https://github.com/Prinsessen/openhab-smartthings-binding/blob/main/README.md)
-* **Release:** [v1.6.0 — Air Conditioner Support](https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.6.0)
+* **Release:** [v1.7.0 — Combo washer/dryers](https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.7.0)
 * **License:** EPL-2.0
 
 ---
