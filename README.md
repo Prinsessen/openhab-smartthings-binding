@@ -259,7 +259,7 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 | Parameter                | Type    | Required | Default | Description |
 |--------------------------|---------|----------|---------|-------------|
 | `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID. |
-| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 10, Max: 300. |
+| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 6, Max: 300. SmartThings allows 12 status reads per minute per device ([rate limits](https://developer.smartthings.com/docs/getting-started/rate-limits)); 6 s leaves room for a refresh. |
 
 ---
 
@@ -419,6 +419,20 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `fanMode`                | String                | `airConditionerFanMode`             | Fan speed: auto, low, medium, high, turbo |
 | `fanOscillationMode`     | String                | `fanOscillationMode`                | Fan swing/oscillation direction: fixed, vertical, horizontal, all, fixedCenter, fixedLeft, fixedRight |
 | `optionalMode`           | String                | `custom.airConditionerOptionalMode` | Samsung-specific optional mode, e.g. windFree, sleep, speed |
+| `humidity`               | Number:Dimensionless  | `relativeHumidityMeasurement`       | Relative humidity at the indoor unit |
+| `volume`                 | Dimmer                | `audioVolume`                       | Beep volume 0-100 % |
+| `autoClean`              | Switch                | `custom.autoCleaningMode`           | Auto clean on or off |
+| `autoCleanProgress`      | Number:Dimensionless  | `custom.autoCleaningMode.progress`  | Progress of a running auto clean (advanced) |
+| `autoCleanState`         | String                | `custom.autoCleaningMode.operatingState` | `ready`, or `autoClean` while cleaning (advanced) |
+| `filterAlarmThreshold`   | Number:Time           | `samsungce.dustFilterAlarm.alarmThreshold` (else `custom.dustFilter.dustFilterCapacity`) | Operating hours before the unit asks for a filter clean (advanced) |
+| `filterUsage`            | Number                | `custom.dustFilter.dustFilterUsage` | Filter usage as the unit reports it |
+| `filterStatus`           | String                | `custom.dustFilter.dustFilterStatus` | `normal`, or the unit's word when the filter needs cleaning |
+| `softwareVersion`        | String                | `samsungce.softwareVersion` [0]     | The unit's software version (advanced) |
+| `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
+| `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
+| `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
+
+Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
 ### Control channels (read/write)
 
@@ -430,6 +444,9 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `fanMode`                | String                | `airConditionerFanMode`             | Set fan speed: auto, low, medium, high, turbo |
 | `fanOscillationMode`     | String                | `fanOscillationMode`                | Set fan swing/oscillation direction: fixed, vertical, horizontal, all, fixedCenter, fixedLeft, fixedRight |
 | `optionalMode`           | String                | `custom.airConditionerOptionalMode` | Set Samsung-specific optional mode, e.g. windFree, sleep, speed |
+| `volume`                 | Dimmer                | `audioVolume` → `setVolume`         | Beep volume 0-100; `ON` = 100, `OFF` = 0, `INCREASE`/`DECREASE` = `volumeUp`/`volumeDown` |
+| `autoClean`              | Switch                | `custom.autoCleaningMode` → `setAutoCleaningMode` | Auto clean on or off |
+| `filterAlarmThreshold`   | Number:Time           | `samsungce.dustFilterAlarm` → `setAlarmThreshold` | Hours; only a value from the unit's `supportedAlarmThresholds` is sent (typically 180, 300, 500, 700) |
 
 
 ---

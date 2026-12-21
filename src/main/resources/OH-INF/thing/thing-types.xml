@@ -638,6 +638,18 @@
 			<channel id="fanMode" typeId="ac-fan-mode"/>
 			<channel id="fanOscillationMode" typeId="ac-fan-oscillation-mode"/>
 			<channel id="optionalMode" typeId="ac-optional-mode"/>
+			<channel id="humidity" typeId="ac-humidity"/>
+			<channel id="volume" typeId="ac-volume"/>
+			<channel id="autoClean" typeId="ac-auto-clean"/>
+			<channel id="autoCleanProgress" typeId="ac-auto-clean-progress"/>
+			<channel id="autoCleanState" typeId="ac-auto-clean-state"/>
+			<channel id="filterAlarmThreshold" typeId="ac-filter-alarm-threshold"/>
+			<channel id="filterUsage" typeId="ac-filter-usage"/>
+			<channel id="filterStatus" typeId="ac-filter-status"/>
+			<channel id="softwareVersion" typeId="ac-software-version"/>
+			<channel id="firmwareVersion1" typeId="ac-firmware-version-1"/>
+			<channel id="firmwareVersion2" typeId="ac-firmware-version-2"/>
+			<channel id="lastUpdate" typeId="ac-last-update"/>
 		</channels>
 
 		<config-description>
@@ -646,9 +658,10 @@
 				<description>SmartThings device UUID. Find it via GET https://api.smartthings.com/v1/devices
 					using your access token, or via the SmartThings CLI: smartthings devices</description>
 			</parameter>
-			<parameter name="pollingIntervalSeconds" type="integer" required="false" min="10" max="300">
+			<parameter name="pollingIntervalSeconds" type="integer" required="false" min="6" max="300">
 				<label>Polling Interval (seconds)</label>
-				<description>How often to poll SmartThings API for air conditioner status.</description>
+				<description>How often to poll SmartThings API for air conditioner status. SmartThings allows 12 status
+					reads per minute per device, so 6 s is the shortest interval that leaves room for a refresh.</description>
 				<default>30</default>
 			</parameter>
 		</config-description>
@@ -725,6 +738,99 @@
 		<label>Optional Mode</label>
 		<description>Samsung-specific optional mode, e.g. windFree, sleep, speed (device-dependent)</description>
 		<state readOnly="false"/>
+	</channel-type>
+
+	<channel-type id="ac-humidity">
+		<item-type>Number:Dimensionless</item-type>
+		<label>Humidity</label>
+		<description>Relative humidity measured by the indoor unit (relativeHumidityMeasurement.humidity)</description>
+		<category>Humidity</category>
+		<state readOnly="true" pattern="%.0f %%"/>
+	</channel-type>
+
+	<channel-type id="ac-volume">
+		<item-type>Dimmer</item-type>
+		<label>Sound Volume</label>
+		<description>Volume of the unit's beeps, 0-100 (audioVolume). ON sets 100, OFF sets 0</description>
+		<category>SoundVolume</category>
+		<state readOnly="false" min="0" max="100" step="1" pattern="%d %%"/>
+	</channel-type>
+
+	<channel-type id="ac-auto-clean">
+		<item-type>Switch</item-type>
+		<label>Auto Clean</label>
+		<description>Auto clean (drying the indoor unit after cooling) on or off (custom.autoCleaningMode)</description>
+		<state readOnly="false"/>
+	</channel-type>
+
+	<channel-type id="ac-auto-clean-progress" advanced="true">
+		<item-type>Number:Dimensionless</item-type>
+		<label>Auto Clean Progress</label>
+		<description>Progress of a running auto clean (custom.autoCleaningMode.progress)</description>
+		<state readOnly="true" pattern="%.0f %%"/>
+	</channel-type>
+
+	<channel-type id="ac-auto-clean-state" advanced="true">
+		<item-type>String</item-type>
+		<label>Auto Clean State</label>
+		<description>ready, or autoClean while the unit cleans itself (custom.autoCleaningMode.operatingState)</description>
+		<state readOnly="true">
+			<options>
+				<option value="ready">Ready</option>
+				<option value="autoClean">Cleaning</option>
+			</options>
+		</state>
+	</channel-type>
+
+	<channel-type id="ac-filter-alarm-threshold" advanced="true">
+		<item-type>Number:Time</item-type>
+		<label>Filter Alarm Interval</label>
+		<description>Operating hours before the unit asks for a filter clean (samsungce.dustFilterAlarm.alarmThreshold).
+			Only the values the unit supports are accepted, typically 180, 300, 500 or 700 h</description>
+		<state readOnly="false" pattern="%d %unit%"/>
+	</channel-type>
+
+	<channel-type id="ac-filter-usage">
+		<item-type>Number</item-type>
+		<label>Filter Usage</label>
+		<description>Filter usage as reported by the unit (custom.dustFilter.dustFilterUsage)</description>
+		<state readOnly="true" pattern="%d"/>
+	</channel-type>
+
+	<channel-type id="ac-filter-status">
+		<item-type>String</item-type>
+		<label>Filter Status</label>
+		<description>normal, or a word from the unit when the filter needs cleaning (custom.dustFilter.dustFilterStatus)</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ac-software-version" advanced="true">
+		<item-type>String</item-type>
+		<label>Software Version</label>
+		<description>First entry of samsungce.softwareVersion (the unit's software)</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ac-firmware-version-1" advanced="true">
+		<item-type>String</item-type>
+		<label>Firmware Version 1</label>
+		<description>Second entry of samsungce.softwareVersion</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ac-firmware-version-2" advanced="true">
+		<item-type>String</item-type>
+		<label>Firmware Version 2</label>
+		<description>Third entry of samsungce.softwareVersion</description>
+		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ac-last-update">
+		<item-type>DateTime</item-type>
+		<label>Last Update</label>
+		<description>When the binding last read a valid status from SmartThings; it stops moving when the data is stale</description>
+		<category>Time</category>
+		<state readOnly="true"/>
 	</channel-type>
 	<!-- ═══ Combo washer/dryer channel types (washer thing) ═══ -->
 
