@@ -5,6 +5,21 @@ All notable changes to the SmartThings Cloud binding are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0-beta.1] - unreleased (feature/ac-extra-channels, issue #8)
+
+### Added
+- Air conditioner: `humidity`, `volume` (beep volume, settable), `autoClean`
+  (settable), `autoCleanProgress`, `autoCleanState`, `filterAlarmThreshold`
+  (settable, only to an interval the unit supports), `filterUsage`, `filterStatus`,
+  `softwareVersion`, `firmwareVersion1`, `firmwareVersion2` and `lastUpdate` (the
+  time of the last valid status) - asked for by [@MB4210](https://github.com/MB4210),
+  from the status of his Samsung WindFree units. A thing created with an older
+  version gets the new channels when it starts.
+
+### Changed
+- Air conditioner: the shortest polling interval is 6 s (was 10 s). SmartThings
+  allows 12 status reads per minute per device.
+
 ## [1.7.0] - 2026-12-10
 
 ### Added
