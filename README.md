@@ -447,6 +447,7 @@ Channels whose capability the unit does not report stay NULL. A thing created wi
 | `volume`                 | Dimmer                | `audioVolume` → `setVolume`         | Beep volume 0-100; `ON` = 100, `OFF` = 0, `INCREASE`/`DECREASE` = `volumeUp`/`volumeDown` |
 | `autoClean`              | Switch                | `custom.autoCleaningMode` → `setAutoCleaningMode` | Auto clean on or off |
 | `filterAlarmThreshold`   | Number:Time           | `samsungce.dustFilterAlarm` → `setAlarmThreshold` | Hours; only a value from the unit's `supportedAlarmThresholds` is sent (typically 180, 300, 500, 700) |
+| `display`                | Switch                | `execute` → `mode/vs/0` with `Light_Off` / `Light_On` | The indoor unit's display light. **Write-only**: the unit does not report it, so the channel shows the last value sent, and `ON` when the unit is switched on (the display always comes on with it). Samsung's names are inverted: `ON` sends `Light_Off` |
 
 
 ---

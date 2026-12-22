@@ -180,4 +180,39 @@ public class SmartThingsCloudAirConditionerHandlerTest {
                 handler.commandBody(CHANNEL_AC_FILTER_ALARM_THRESHOLD, new DecimalType(700)));
         assertNull(handler.commandBody(CHANNEL_AC_FILTER_ALARM_THRESHOLD, new QuantityType<>(250, Units.HOUR)));
     }
+
+    /**
+     * Issue #8 (MB4210, 2026-12-21): the display light is write-only, and Samsung's option names are inverted -
+     * "Light_Off" turns the display ON (community.smartthings.com/t/195928, confirmed by him on his WindFree).
+     */
+    @Test
+    public void displayCommandsAreInverted() {
+        assertEquals(
+                "{\"commands\":[{\"component\":\"main\",\"capability\":\"execute\",\"command\":\"execute\",\"arguments\":[\"mode/vs/0\",{\"x.com.samsung.da.options\":[\"Light_Off\"]}]}]}",
+                handler.commandBody(CHANNEL_AC_DISPLAY, OnOffType.ON));
+        assertEquals(
+                "{\"commands\":[{\"component\":\"main\",\"capability\":\"execute\",\"command\":\"execute\",\"arguments\":[\"mode/vs/0\",{\"x.com.samsung.da.options\":[\"Light_On\"]}]}]}",
+                handler.commandBody(CHANNEL_AC_DISPLAY, OnOffType.OFF));
+        assertNull(handler.commandBody(CHANNEL_AC_DISPLAY, new StringType("dim")));
+    }
+
+    /** The display cannot be read, but it always comes on when the unit does: shown ON at that moment, only then. */
+    @Test
+    public void theDisplayComesOnWhenTheUnitDoes() {
+        String off = "{\"switch\": {\"switch\": {\"value\": \"off\"}}}";
+        String on = "{\"switch\": {\"switch\": {\"value\": \"on\"}}}";
+        ChannelUID display = new ChannelUID(uid, CHANNEL_AC_DISPLAY);
+
+        handler.parseAndUpdate(on, POLLED); // first poll: the unit was already on, the display unknown
+        verify(callback, never()).stateUpdated(eq(display), any());
+
+        handler.parseAndUpdate(off, POLLED);
+        verify(callback, never()).stateUpdated(eq(display), any());
+
+        handler.parseAndUpdate(on, POLLED); // off -> on: the display is on
+        verify(callback, times(1)).stateUpdated(display, OnOffType.ON);
+
+        handler.parseAndUpdate(on, POLLED); // still on: the operator's choice stays
+        verify(callback, times(1)).stateUpdated(eq(display), any());
+    }
 }

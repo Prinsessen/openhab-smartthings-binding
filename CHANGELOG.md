@@ -5,6 +5,18 @@ All notable changes to the SmartThings Cloud binding are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0-beta.2] - unreleased (feature/ac-extra-channels, issue #8)
+
+### Added
+- Air conditioner: `display` - the indoor unit's display light on or off, asked for by
+  [@MB4210](https://github.com/MB4210). Write-only (`execute` `mode/vs/0`; Samsung's
+  `Light_Off` turns it ON): the channel shows the last value sent, and ON when the unit
+  switches on, since the display always comes on with it.
+
+### Tested
+- [@MB4210](https://github.com/MB4210) confirmed every channel of 1.10.0-beta.1,
+  including the writes (volume, auto clean, filter interval), on his WindFree units.
+
 ## [1.10.0-beta.1] - unreleased (feature/ac-extra-channels, issue #8)
 
 ### Added
