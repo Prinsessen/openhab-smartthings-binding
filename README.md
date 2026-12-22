@@ -555,6 +555,9 @@ Number:Temperature AC_CurrentTemp        "Room [%.1f °C]"              (gAircon
 String             AC_FanMode            "Fan [%s]"                    (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanMode" }
 String             AC_FanOscillation     "Swing [%s]"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanOscillationMode" }
 String             AC_OptionalMode       "Optional [%s]"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:optionalMode" }
+Number:Dimensionless AC_Humidity         "Humidity [%.0f %%]"          (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:humidity", unit="%" }
+Switch             AC_Display            "Display light"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:display" }
+String             AC_FilterStatus       "Filter [%s]"                 (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterStatus" }
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
 Switch          Scene_Filmscene          "Filmscene"                   { channel="smartthingscloud:scene:myaccount:filmscene:trigger" }
@@ -596,6 +599,9 @@ sitemap smartthings label="SmartThings" {
         Setpoint  item=AC_TargetTemp      minValue=16 maxValue=30 step=1
         Text      item=AC_CurrentTemp     label="Room [%.1f °C]"
         Selection item=AC_FanMode         mappings=["auto"="Auto", "low"="Low", "medium"="Medium", "high"="High", "turbo"="Turbo"]
+        Text      item=AC_Humidity        label="Humidity [%.0f %%]"
+        Switch    item=AC_Display         label="Display light"
+        Text      item=AC_FilterStatus    label="Filter [%s]"
     }
 
     Frame label="Presence" {
