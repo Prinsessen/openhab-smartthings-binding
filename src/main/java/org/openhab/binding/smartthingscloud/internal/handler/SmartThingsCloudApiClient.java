@@ -121,6 +121,25 @@ public class SmartThingsCloudApiClient {
     }
 
     /**
+     * Fetches the device description: names, room, type, components and their capabilities - no values.
+     *
+     * @param deviceId SmartThings device UUID
+     * @return raw JSON body as String, or null on error
+     */
+    public @Nullable String getDevice(String deviceId) {
+        if (!ensureValidToken()) {
+            logger.warn("Cannot fetch device description — token refresh failed");
+            return null;
+        }
+        try {
+            return getJson(ST_API_BASE + "/devices/" + deviceId);
+        } catch (Exception e) {
+            logger.warn("Failed to fetch the description of device {}: {}", deviceId, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Sends a command to a device capability attribute.
      *
      * <p>

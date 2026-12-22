@@ -431,6 +431,7 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
 | `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
 | `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
+| `state`                  | String                | `GET /devices/{deviceId}`           | Advanced, for debugging: SmartThings' own JSON for the device - name, label, room, type and capabilities, not the current values. Read while an item is linked, at most once an hour. It holds device, room and location IDs: remove them before you share it |
 
 Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
@@ -755,6 +756,12 @@ Contributions via pull request are welcome.
 ---
 
 ## Changelog
+
+### v1.11.0 (beta)
+
+- Air conditioner: advanced channel `state` with SmartThings' raw JSON for the device (issue #8, asked for by [@MB4210](https://github.com/MB4210)).
+
+---
 
 ### v1.10.0 (2026-12-22)
 

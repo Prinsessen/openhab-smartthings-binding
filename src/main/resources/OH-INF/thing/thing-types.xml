@@ -651,6 +651,7 @@
 			<channel id="firmwareVersion2" typeId="ac-firmware-version-2"/>
 			<channel id="lastUpdate" typeId="ac-last-update"/>
 			<channel id="display" typeId="ac-display"/>
+			<channel id="state" typeId="ac-state"/>
 		</channels>
 
 		<config-description>
@@ -832,6 +833,13 @@
 		<description>The indoor unit's display on or off. Write-only: the unit does not report it. Shows the last value sent, and ON when the unit is switched on (the display always comes on with it)</description>
 		<category>Light</category>
 		<state readOnly="false"/>
+	</channel-type>
+
+	<channel-type id="ac-state" advanced="true">
+		<item-type>String</item-type>
+		<label>Raw Description</label>
+		<description>SmartThings' own JSON for the device (GET /devices/{deviceId}): name, label, room, type and capabilities, not the current values. For debugging. Read while an item is linked, at most once an hour. It holds device, room and location IDs: remove them before you share it</description>
+		<state readOnly="true"/>
 	</channel-type>
 
 	<channel-type id="ac-last-update">

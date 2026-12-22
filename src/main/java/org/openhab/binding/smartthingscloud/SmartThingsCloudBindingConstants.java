@@ -139,6 +139,7 @@ public class SmartThingsCloudBindingConstants {
     public static final String CHANNEL_AC_FIRMWARE_VERSION_2 = "firmwareVersion2";
     public static final String CHANNEL_AC_LAST_UPDATE = "lastUpdate";
     public static final String CHANNEL_AC_DISPLAY = "display";
+    public static final String CHANNEL_AC_STATE = "state";
 
     // ── Storage keys ─────────────────────────────────────────────────────────
     public static final String STORAGE_ACCESS_TOKEN = "accessToken";
