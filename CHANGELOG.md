@@ -5,6 +5,10 @@ All notable changes to the SmartThings Cloud binding are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0-beta.2] - not released yet
+
+For **openHAB 5.3**. Everything in 1.7.0 and 1.10.0 below, on top of 2.0.0-beta.1.
+
 ## [2.0.0-beta.1] - 2026-11-26
 
 For **openHAB 5.3** (snapshots and milestones from 2026-11-22 on). Same features as 1.6.0, which stays
@@ -19,6 +23,49 @@ the version for openHAB 5.0 - 5.2.
 - `SmartThingsCloudServletTest`: the overview page, Samsung's error, the SmartApp lifecycle (PING, CONFIGURATION,
   INSTALL handing the tokens to the bridge) and a bad form POST - the same assertions pass on 1.6.0 and here.
   The authorization flow itself has not yet been run on a live openHAB 5.3.
+
+## [1.10.0] - 2026-12-22
+
+(1.8.0 and 1.9.0 are reserved for the dishwasher and refrigerator betas, which are not released.)
+
+### Added
+- Air conditioner (issue #8, asked for and tested by [@MB4210](https://github.com/MB4210)):
+  `humidity`, `volume` (beep volume, settable), `autoClean` (settable), `autoCleanProgress`,
+  `autoCleanState`, `filterAlarmThreshold` (settable, only to an interval the unit supports),
+  `filterUsage`, `filterStatus`, `softwareVersion`, `firmwareVersion1`, `firmwareVersion2` and
+  `lastUpdate` (the time of the last valid status). A thing created with an older version gets
+  the new channels when it starts.
+- Air conditioner: `display` - the indoor unit's display light on or off. Write-only (`execute`
+  `mode/vs/0`; Samsung's `Light_Off` turns it ON): the channel shows the last value sent, and ON
+  when the unit switches on, since the display always comes on with it.
+
+### Changed
+- Air conditioner: the shortest polling interval is 6 s (was 10 s). SmartThings
+  allows 12 status reads per minute per device.
+
+### Tested
+- [@MB4210](https://github.com/MB4210) confirmed every new channel, including the writes and the
+  display light, on his Samsung WindFree units.
+
+## [1.7.0] - 2026-12-10
+
+### Added
+- Combo washer/dryer support on the `washer` thing: `cycleType`, `jobPhase`,
+  `scheduledPhases`, `washingProgress`, `dryingProgress`, `dryLevel` and
+  `dryingTime`, populated when the machine has the dryer capabilities (issue #6,
+  tested by [@shabetai](https://github.com/shabetai)). `cycleType` comes from the
+  scheduled phases; Samsung's own value said `dryingOnly` during the washing phase
+  of a wash+dry and is used only when there is no plan. `washingProgress` /
+  `dryingProgress` stay NULL on models that do not fill them.
+
+### Fixed
+- Main UI listed the binding with "No thing types can be added": the add-on
+  descriptor id was `binding-smartthingscloud` instead of `smartthingscloud`
+  (issue #1).
+- Washer `completionTime` crept forward by one polling interval on every poll
+  (derived as now + remaining minutes each time); it is now re-derived only when
+  the remaining minutes change, so it no longer floods the event log and
+  persistence.
 
 ## [1.6.0] - 2026-08-08
 
@@ -45,6 +92,7 @@ the version for openHAB 5.0 - 5.2.
 - OAuth2 PKCE authorization using the built-in client ID (no developer app required).
 - Thing types: `washer`, `television`, `presence`, `lightSensor`.
 
+[1.7.0]: https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.7.0
 [1.6.0]: https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.6.0
 [1.5.0]: https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.5.0
 [1.4.0]: https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.4.0

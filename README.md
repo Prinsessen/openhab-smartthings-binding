@@ -11,7 +11,7 @@ Any Samsung account holder can authorize using the built-in client ID without re
 | openHAB | binding | branch |
 |---|---|---|
 | 5.3 and its snapshots/milestones | 2.0.x | `openhab-5.3` |
-| 5.0 - 5.2 | 1.6.x | `main` |
+| 5.0 - 5.2 | 1.7.x | `main` |
 
 openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the authorization page was registered with; a binding built for one does not start on the other.
 
@@ -19,7 +19,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 
 | Thing type    | Description |
 |---------------|-------------|
-| `washer`         | Samsung washing machine |
+| `washer`         | Samsung washing machine, incl. combo washer/dryers |
 | `television`     | Samsung Smart TV |
 | `presence`       | Samsung mobile phone / SmartThings presence sensor |
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
@@ -259,7 +259,7 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 | Parameter                | Type    | Required | Default | Description |
 |--------------------------|---------|----------|---------|-------------|
 | `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID. |
-| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 10, Max: 300. |
+| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 6, Max: 300. SmartThings allows 12 status reads per minute per device ([rate limits](https://developer.smartthings.com/docs/getting-started/rate-limits)); 6 s leaves room for a refresh. |
 
 ---
 
@@ -308,6 +308,22 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 > **Note on capability namespaces:** Samsung reports state through `samsungce.*` capabilities (read-only).
 > Write commands must target the standard `washerOperatingState` capability — not `samsungce.washerOperatingState`.
 > This is a quirk of the Samsung SmartThings API.
+
+### Combo washer/dryer channels
+
+An all-in-one washer/dryer is one SmartThings device with the dryer capabilities on the same `main`
+component, so it is configured as **one `washer` thing**, and these channels fill in by themselves.
+On a plain washer they stay undefined. Mapped from a status dump of a combo machine (issue #6).
+
+| Channel ID        | Type   | R/W | Source capability | Description |
+|-------------------|--------|-----|-------------------|-------------|
+| `cycleType`       | String | R   | derived from `scheduledPhases`; else `samsungce.washerCycle.cycleType` | allInOne, washingOnly, dryingOnly. Samsung's own `cycleType` said `dryingOnly` all through the washing phase of a wash+dry (issue #6), so the plan decides |
+| `jobPhase`        | String | R   | `samsungce.washerOperatingState.washerJobPhase` | Samsung's finer phase word |
+| `scheduledPhases` | String | R   | `samsungce.washerOperatingState.scheduledPhases` | "washing 45m, drying 115m" |
+| `washingProgress` | Number | R   | `samsungce.washerOperatingState.washingProgress` | percent, while washing. NULL on models whose cloud sends null (seen on an all-in-one, issue #6); `progress` and `jobPhase` still work |
+| `dryingProgress`  | Number | R   | `samsungce.washerOperatingState.dryingProgress` | percent, while drying. NULL on the same models |
+| `dryLevel`        | String | R/W | `custom.dryerDryLevel` / `setDryerDryLevel` | none, cupboard, or drying minutes: 30, 60, 90, 120, 180, 240 |
+| `dryingTime`      | String | R/W | `samsungce.dryerDryingTime` / `setDryerDryingTime` | only on machines that report it (null on the tested combo) |
 
 ---
 
@@ -403,6 +419,20 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 | `fanMode`                | String                | `airConditionerFanMode`             | Fan speed: auto, low, medium, high, turbo |
 | `fanOscillationMode`     | String                | `fanOscillationMode`                | Fan swing/oscillation direction: fixed, vertical, horizontal, all, fixedCenter, fixedLeft, fixedRight |
 | `optionalMode`           | String                | `custom.airConditionerOptionalMode` | Samsung-specific optional mode, e.g. windFree, sleep, speed |
+| `humidity`               | Number:Dimensionless  | `relativeHumidityMeasurement`       | Relative humidity at the indoor unit |
+| `volume`                 | Dimmer                | `audioVolume`                       | Beep volume 0-100 % |
+| `autoClean`              | Switch                | `custom.autoCleaningMode`           | Auto clean on or off |
+| `autoCleanProgress`      | Number:Dimensionless  | `custom.autoCleaningMode.progress`  | Progress of a running auto clean (advanced) |
+| `autoCleanState`         | String                | `custom.autoCleaningMode.operatingState` | `ready`, or `autoClean` while cleaning (advanced) |
+| `filterAlarmThreshold`   | Number:Time           | `samsungce.dustFilterAlarm.alarmThreshold` (else `custom.dustFilter.dustFilterCapacity`) | Operating hours before the unit asks for a filter clean (advanced) |
+| `filterUsage`            | Number                | `custom.dustFilter.dustFilterUsage` | Filter usage as the unit reports it |
+| `filterStatus`           | String                | `custom.dustFilter.dustFilterStatus` | `normal`, or the unit's word when the filter needs cleaning |
+| `softwareVersion`        | String                | `samsungce.softwareVersion` [0]     | The unit's software version (advanced) |
+| `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
+| `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
+| `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
+
+Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
 ### Control channels (read/write)
 
@@ -414,6 +444,10 @@ Add a new thing of type **SmartThings Cloud Account** (bridge), then add child t
 | `fanMode`                | String                | `airConditionerFanMode`             | Set fan speed: auto, low, medium, high, turbo |
 | `fanOscillationMode`     | String                | `fanOscillationMode`                | Set fan swing/oscillation direction: fixed, vertical, horizontal, all, fixedCenter, fixedLeft, fixedRight |
 | `optionalMode`           | String                | `custom.airConditionerOptionalMode` | Set Samsung-specific optional mode, e.g. windFree, sleep, speed |
+| `volume`                 | Dimmer                | `audioVolume` → `setVolume`         | Beep volume 0-100; `ON` = 100, `OFF` = 0, `INCREASE`/`DECREASE` = `volumeUp`/`volumeDown` |
+| `autoClean`              | Switch                | `custom.autoCleaningMode` → `setAutoCleaningMode` | Auto clean on or off |
+| `filterAlarmThreshold`   | Number:Time           | `samsungce.dustFilterAlarm` → `setAlarmThreshold` | Hours; only a value from the unit's `supportedAlarmThresholds` is sent (typically 180, 300, 500, 700) |
+| `display`                | Switch                | `execute` → `mode/vs/0` with `Light_Off` / `Light_On` | The indoor unit's display light. **Write-only**: the unit does not report it, so the channel shows the last value sent, and `ON` when the unit is switched on (the display always comes on with it). Samsung's names are inverted: `ON` sends `Light_Off` |
 
 
 ---
@@ -521,6 +555,9 @@ Number:Temperature AC_CurrentTemp        "Room [%.1f °C]"              (gAircon
 String             AC_FanMode            "Fan [%s]"                    (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanMode" }
 String             AC_FanOscillation     "Swing [%s]"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanOscillationMode" }
 String             AC_OptionalMode       "Optional [%s]"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:optionalMode" }
+Number:Dimensionless AC_Humidity         "Humidity [%.0f %%]"          (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:humidity", unit="%" }
+Switch             AC_Display            "Display light"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:display" }
+String             AC_FilterStatus       "Filter [%s]"                 (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterStatus" }
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
 Switch          Scene_Filmscene          "Filmscene"                   { channel="smartthingscloud:scene:myaccount:filmscene:trigger" }
@@ -562,6 +599,9 @@ sitemap smartthings label="SmartThings" {
         Setpoint  item=AC_TargetTemp      minValue=16 maxValue=30 step=1
         Text      item=AC_CurrentTemp     label="Room [%.1f °C]"
         Selection item=AC_FanMode         mappings=["auto"="Auto", "low"="Low", "medium"="Medium", "high"="High", "turbo"="Turbo"]
+        Text      item=AC_Humidity        label="Humidity [%.0f %%]"
+        Switch    item=AC_Display         label="Display light"
+        Text      item=AC_FilterStatus    label="Filter [%s]"
     }
 
     Frame label="Presence" {
@@ -715,6 +755,32 @@ Contributions via pull request are welcome.
 ---
 
 ## Changelog
+
+### v1.10.0 (2026-12-22)
+
+**Air conditioner - 13 more channels** (issue #8, asked for and tested by [@MB4210](https://github.com/MB4210))
+
+- `humidity`, `volume`, `autoClean`, `autoCleanProgress`, `autoCleanState`, `filterAlarmThreshold`, `filterUsage`, `filterStatus`, `softwareVersion`, `firmwareVersion1`, `firmwareVersion2`, `lastUpdate` and `display` (the display light, write-only).
+- An air conditioner thing made with an older version gets the new channels when it starts.
+- The shortest polling interval for an air conditioner is 6 s (was 10 s).
+
+---
+
+### v1.7.0 (2026-12-10)
+
+**Washer - combo washer/dryers** (issue #6, tested by [@shabetai](https://github.com/shabetai))
+
+- New channels on the `washer` thing: `cycleType`, `jobPhase`, `scheduledPhases`, `washingProgress`, `dryingProgress`, `dryLevel`, `dryingTime` - see [Combo washer/dryer channels](#combo-washerdryer-channels). On a plain washer they stay undefined.
+- A washer thing created in Main UI keeps its old channel list: delete it and add it again with the same ID to get the new channels. Things in a `.things` file get them when the file is loaded again (save it once, or restart openHAB).
+
+**Fixes**
+
+- Main UI showed "No thing types can be added with this binding" (issue #1).
+- Washer `completionTime` moved forward a little at every poll; it now changes only when the remaining minutes do.
+
+Washer channel count: 29 → 36.
+
+---
 
 ### v1.6.0 (2026-08-08)
 

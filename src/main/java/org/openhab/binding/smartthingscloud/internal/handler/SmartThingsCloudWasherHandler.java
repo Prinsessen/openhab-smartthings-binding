@@ -87,12 +87,17 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
     private static final String CMD_BUBBLE_OFF = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.washerBubbleSoak\",\"command\":\"off\",\"arguments\":[]}]}";
     private static final String CMD_VOLUME_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.audioVolumeLevel\",\"command\":\"setVolumeLevel\",\"arguments\":[%d]}]}";
     private static final String CMD_EXTRA_CARE_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.clothingExtraCare\",\"command\":\"setOperationMode\",\"arguments\":[\"%s\"]}]}";
+    // Combo washer/dryer: drying settings live in the dryer capabilities on the same main component
+    private static final String CMD_DRY_LEVEL_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"custom.dryerDryLevel\",\"command\":\"setDryerDryLevel\",\"arguments\":[\"%s\"]}]}";
+    private static final String CMD_DRY_TIME_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.dryerDryingTime\",\"command\":\"setDryerDryingTime\",\"arguments\":[\"%s\"]}]}";
     private static final String CMD_EXTRA_CARE_LOC_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.clothingExtraCare\",\"command\":\"setUserLocation\",\"arguments\":[\"%s\"]}]}";
 
     private final Logger logger = LoggerFactory.getLogger(SmartThingsCloudWasherHandler.class);
     private final Gson gson = new GsonBuilder().create();
 
     private @Nullable ScheduledFuture<?> pollFuture;
+    /** Last remaining minutes used for the derived completion time, so it is only re-derived when it changes. */
+    private long lastRemainMin = -1;
 
     public SmartThingsCloudWasherHandler(Thing thing) {
         super(thing);
@@ -185,6 +190,12 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
         } else if (CHANNEL_EXTRA_CARE_LOCATION.equals(channelId)) {
             client.sendCommand(deviceId, String.format(CMD_EXTRA_CARE_LOC_FMT, command.toString()));
 
+        } else if (CHANNEL_DRY_LEVEL.equals(channelId)) {
+            client.sendCommand(deviceId, String.format(CMD_DRY_LEVEL_FMT, command.toString()));
+
+        } else if (CHANNEL_DRYING_TIME.equals(channelId)) {
+            client.sendCommand(deviceId, String.format(CMD_DRY_TIME_FMT, command.toString()));
+
         } else {
             logger.debug("No command handler for channel {}", channelId);
         }
@@ -232,6 +243,38 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
 
     // ── JSON parsing ──────────────────────────────────────────────────────────
 
+    /** The cycle type the scheduled phases of this poll describe, if any (set and used within one parse). */
+    private @Nullable String plannedCycleType;
+
+    /**
+     * allInOne, washingOnly or dryingOnly from the scheduled phases (wash / rinse / spin and drying), or null when
+     * there is no plan or it names neither.
+     */
+    static @Nullable String cycleTypeOf(@Nullable JsonElement phases) {
+        if (phases == null || !phases.isJsonArray()) {
+            return null;
+        }
+        boolean wash = false;
+        boolean dry = false;
+        for (JsonElement p : phases.getAsJsonArray()) {
+            if (!p.isJsonObject()) {
+                continue;
+            }
+            JsonObject po = p.getAsJsonObject();
+            JsonElement n = po.has("phaseName") ? po.get("phaseName") : po.get("jobName");
+            if (n == null || !n.isJsonPrimitive()) {
+                continue;
+            }
+            String name = n.getAsString().toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("dry")) {
+                dry = true;
+            } else if (name.contains("wash") || name.contains("rins") || name.contains("spin")) {
+                wash = true;
+            }
+        }
+        return wash && dry ? "allInOne" : wash ? "washingOnly" : dry ? "dryingOnly" : null;
+    }
+
     /**
      * Parses the /components/main/status response and updates channels.
      *
@@ -239,7 +282,7 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
      * Top level is a map of capabilityId → { attributeName → {value, timestamp} }.
      * Capability names confirmed against live Samsung washer API response.
      */
-    private void parseAndUpdate(String json) {
+    void parseAndUpdate(String json) {
         JsonObject root = gson.fromJson(json, JsonObject.class);
         if (root == null) {
             logger.warn("Null root in SmartThings status response");
@@ -266,10 +309,15 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
                 try {
                     long remainMin = remainElem.getAsLong();
                     updateState(CHANNEL_REMAINING, new DecimalType(Math.max(0, remainMin)));
-                    if (remainMin > 0) {
+                    // completionTime is derived as now + remaining. Samsung reports remaining in
+                    // whole minutes, so re-deriving on every 30 s poll made the timestamp creep
+                    // forward by 30 s each time and every poll became a state change. Derive it
+                    // only when the remaining minutes actually change.
+                    if (remainMin > 0 && remainMin != lastRemainMin) {
                         ZonedDateTime completionTime = ZonedDateTime.now().plusMinutes(remainMin);
                         updateState(CHANNEL_COMPLETION_TIME, new DateTimeType(completionTime));
                     }
+                    lastRemainMin = remainMin;
                 } catch (Exception e) {
                     logger.debug("Could not parse remainingTime: {}", remainElem);
                 }
@@ -287,6 +335,69 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
                 } catch (Exception e) {
                     logger.debug("Could not parse operationTime: {}", opTimeElem);
                 }
+            }
+            // Combo washer/dryer extras (issue #6). Absent or null on a plain washer; only updated when present.
+            String phase = strVal(wos, "washerJobPhase");
+            if (phase != null) {
+                updateState(CHANNEL_JOB_PHASE, new StringType(phase));
+            }
+            updateNumberIfPresent(wos, "washingProgress", CHANNEL_WASHING_PROGRESS);
+            updateNumberIfPresent(wos, "dryingProgress", CHANNEL_DRYING_PROGRESS);
+            JsonElement phases = attrValue(wos, "scheduledPhases");
+            if (phases == null || !phases.isJsonArray()) {
+                phases = attrValue(wos, "scheduledJobs");
+            }
+            plannedCycleType = cycleTypeOf(phases);
+            if (phases != null && phases.isJsonArray()) {
+                StringBuilder sb = new StringBuilder();
+                for (JsonElement p : phases.getAsJsonArray()) {
+                    if (!p.isJsonObject()) {
+                        continue;
+                    }
+                    JsonObject po = p.getAsJsonObject();
+                    String name = po.has("phaseName") ? po.get("phaseName").getAsString()
+                            : po.has("jobName") ? po.get("jobName").getAsString() : "?";
+                    if (sb.length() > 0) {
+                        sb.append(", ");
+                    }
+                    sb.append(name);
+                    if (po.has("timeInMin") && !po.get("timeInMin").isJsonNull()) {
+                        sb.append(' ').append(po.get("timeInMin").getAsLong()).append('m');
+                    }
+                }
+                updateState(CHANNEL_SCHEDULED_PHASES, new StringType(sb.toString()));
+            }
+        }
+
+        // ── combo washer/dryer: cycle type and drying settings (issue #6) ─────
+        // On an all-in-one machine samsungce.washerCycle carries cycleType
+        // (allInOne / washingOnly / dryingOnly) and the dryer capabilities sit on
+        // the same component. custom.dryerDryLevel holds either a level word
+        // (none, cupboard) or the drying time in minutes as a string.
+        // Samsung's own cycleType is not the selected cycle: shabetai's machine said dryingOnly all through the
+        // washing phase of a wash+dry (issue #6, 2026-11-04) and washingOnly with drying scheduled. The scheduled
+        // phases are right, so they decide; Samsung's word only when there is no plan.
+        JsonObject cycleCap = getCapability(root, "samsungce.washerCycle");
+        String cycleType = plannedCycleType;
+        if (cycleType == null && cycleCap != null) {
+            cycleType = strVal(cycleCap, "cycleType");
+        }
+        plannedCycleType = null;
+        if (cycleType != null) {
+            updateState(CHANNEL_CYCLE_TYPE, new StringType(cycleType));
+        }
+        JsonObject dryLevel = getCapability(root, "custom.dryerDryLevel");
+        if (dryLevel != null) {
+            String val = strVal(dryLevel, "dryerDryLevel");
+            if (val != null) {
+                updateState(CHANNEL_DRY_LEVEL, new StringType(val));
+            }
+        }
+        JsonObject dryTime = getCapability(root, "samsungce.dryerDryingTime");
+        if (dryTime != null) {
+            String val = strVal(dryTime, "dryingTime");
+            if (val != null) {
+                updateState(CHANNEL_DRYING_TIME, new StringType(val));
             }
         }
 
@@ -510,6 +621,14 @@ public class SmartThingsCloudWasherHandler extends BaseThingHandler {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /** Updates a Number channel from an attribute when it is present and numeric; leaves it alone otherwise. */
+    private void updateNumberIfPresent(JsonObject capability, String attribute, String channel) {
+        JsonElement el = attrValue(capability, attribute);
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isNumber()) {
+            updateState(channel, new DecimalType(el.getAsDouble()));
+        }
+    }
 
     private @Nullable JsonObject getCapability(JsonObject root, String capabilityId) {
         JsonElement e = root.get(capabilityId);

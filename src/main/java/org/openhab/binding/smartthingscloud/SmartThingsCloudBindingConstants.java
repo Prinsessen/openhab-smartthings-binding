@@ -81,6 +81,15 @@ public class SmartThingsCloudBindingConstants {
     public static final String CHANNEL_OPERATION_TIME = "operationTime";
     public static final String CHANNEL_UPDATE_AVAILABLE = "updateAvailable";
 
+    // Combo washer/dryer channels on the washer thing (populated when the capabilities exist)
+    public static final String CHANNEL_CYCLE_TYPE = "cycleType";
+    public static final String CHANNEL_SCHEDULED_PHASES = "scheduledPhases";
+    public static final String CHANNEL_WASHING_PROGRESS = "washingProgress";
+    public static final String CHANNEL_DRYING_PROGRESS = "dryingProgress";
+    public static final String CHANNEL_JOB_PHASE = "jobPhase";
+    public static final String CHANNEL_DRY_LEVEL = "dryLevel";
+    public static final String CHANNEL_DRYING_TIME = "dryingTime";
+
     // ── Television Channels ────────────────────────────────────────────────────
     public static final String CHANNEL_TV_VOLUME = "tvVolume";
     public static final String CHANNEL_TV_MUTE = "tvMute";
@@ -117,6 +126,19 @@ public class SmartThingsCloudBindingConstants {
     public static final String CHANNEL_AC_FAN_MODE = "fanMode";
     public static final String CHANNEL_AC_FAN_OSCILLATION_MODE = "fanOscillationMode";
     public static final String CHANNEL_AC_OPTIONAL_MODE = "optionalMode";
+    public static final String CHANNEL_AC_HUMIDITY = "humidity";
+    public static final String CHANNEL_AC_VOLUME = "volume";
+    public static final String CHANNEL_AC_AUTO_CLEAN = "autoClean";
+    public static final String CHANNEL_AC_AUTO_CLEAN_PROGRESS = "autoCleanProgress";
+    public static final String CHANNEL_AC_AUTO_CLEAN_STATE = "autoCleanState";
+    public static final String CHANNEL_AC_FILTER_ALARM_THRESHOLD = "filterAlarmThreshold";
+    public static final String CHANNEL_AC_FILTER_USAGE = "filterUsage";
+    public static final String CHANNEL_AC_FILTER_STATUS = "filterStatus";
+    public static final String CHANNEL_AC_SOFTWARE_VERSION = "softwareVersion";
+    public static final String CHANNEL_AC_FIRMWARE_VERSION_1 = "firmwareVersion1";
+    public static final String CHANNEL_AC_FIRMWARE_VERSION_2 = "firmwareVersion2";
+    public static final String CHANNEL_AC_LAST_UPDATE = "lastUpdate";
+    public static final String CHANNEL_AC_DISPLAY = "display";
 
     // ── Storage keys ─────────────────────────────────────────────────────────
     public static final String STORAGE_ACCESS_TOKEN = "accessToken";
