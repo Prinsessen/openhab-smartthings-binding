@@ -650,6 +650,7 @@
 			<channel id="firmwareVersion1" typeId="ac-firmware-version-1"/>
 			<channel id="firmwareVersion2" typeId="ac-firmware-version-2"/>
 			<channel id="lastUpdate" typeId="ac-last-update"/>
+			<channel id="display" typeId="ac-display"/>
 		</channels>
 
 		<config-description>
@@ -823,6 +824,14 @@
 		<label>Firmware Version 2</label>
 		<description>Third entry of samsungce.softwareVersion</description>
 		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="ac-display">
+		<item-type>Switch</item-type>
+		<label>Display Light</label>
+		<description>The indoor unit's display on or off. Write-only: the unit does not report it. Shows the last value sent, and ON when the unit is switched on (the display always comes on with it)</description>
+		<category>Light</category>
+		<state readOnly="false"/>
 	</channel-type>
 
 	<channel-type id="ac-last-update">

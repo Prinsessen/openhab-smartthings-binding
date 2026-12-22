@@ -105,6 +105,9 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
     // Filter alarm interval in hours (samsungce.dustFilterAlarm; one of supportedAlarmThresholds)
     private static final String CMD_FILTER_ALARM_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"samsungce.dustFilterAlarm\",\"command\":\"setAlarmThreshold\",\"arguments\":[%d]}]}";
 
+    // Display light (execute mode/vs/0). Samsung's option names are inverted: Light_Off turns the display ON
+    private static final String CMD_DISPLAY_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"execute\",\"command\":\"execute\",\"arguments\":[\"mode/vs/0\",{\"x.com.samsung.da.options\":[\"%s\"]}]}]}";
+
     /** Channels added in 1.10.0, with their types: added on start to a thing created by an older version. */
     private static final String[][] CHANNELS = { { CHANNEL_AC_HUMIDITY, "ac-humidity" },
             { CHANNEL_AC_VOLUME, "ac-volume" }, { CHANNEL_AC_AUTO_CLEAN, "ac-auto-clean" },
@@ -114,7 +117,8 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
             { CHANNEL_AC_FILTER_USAGE, "ac-filter-usage" }, { CHANNEL_AC_FILTER_STATUS, "ac-filter-status" },
             { CHANNEL_AC_SOFTWARE_VERSION, "ac-software-version" },
             { CHANNEL_AC_FIRMWARE_VERSION_1, "ac-firmware-version-1" },
-            { CHANNEL_AC_FIRMWARE_VERSION_2, "ac-firmware-version-2" }, { CHANNEL_AC_LAST_UPDATE, "ac-last-update" } };
+            { CHANNEL_AC_FIRMWARE_VERSION_2, "ac-firmware-version-2" }, { CHANNEL_AC_LAST_UPDATE, "ac-last-update" },
+            { CHANNEL_AC_DISPLAY, "ac-display" } };
 
     private final Logger logger = LoggerFactory.getLogger(SmartThingsCloudAirConditionerHandler.class);
     private final Gson gson = new GsonBuilder().create();
@@ -123,6 +127,9 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
 
     /** The filter alarm intervals the unit accepts, from its last status; empty until the first poll. */
     private volatile List<Integer> supportedFilterAlarmHours = List.of();
+
+    /** Power as of the last poll; null until the first. The display is set ON only on an off -> on change. */
+    private volatile @Nullable Boolean lastPowerOn;
 
     public SmartThingsCloudAirConditionerHandler(Thing thing) {
         super(thing);
@@ -232,7 +239,7 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
             client.sendCommand(deviceId, String.format(CMD_OPTIONAL_MODE_FMT, command.toString()));
 
         } else if (CHANNEL_AC_VOLUME.equals(channelId) || CHANNEL_AC_AUTO_CLEAN.equals(channelId)
-                || CHANNEL_AC_FILTER_ALARM_THRESHOLD.equals(channelId)) {
+                || CHANNEL_AC_FILTER_ALARM_THRESHOLD.equals(channelId) || CHANNEL_AC_DISPLAY.equals(channelId)) {
             String body = commandBody(channelId, command);
             if (body != null) {
                 client.sendCommand(deviceId, body);
@@ -244,7 +251,7 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
     }
 
     /**
-     * The SmartThings command for the volume, auto clean and filter alarm channels, or null when the command
+     * The SmartThings command for the volume, auto clean, display and filter alarm channels, or null when the command
      * cannot be sent (wrong type, or an interval the unit does not support).
      */
     @Nullable
@@ -263,6 +270,10 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
         } else if (CHANNEL_AC_AUTO_CLEAN.equals(channelId)) {
             if (command instanceof OnOffType) {
                 return String.format(CMD_AUTO_CLEAN_FMT, OnOffType.ON.equals(command) ? "on" : "off");
+            }
+        } else if (CHANNEL_AC_DISPLAY.equals(channelId)) {
+            if (command instanceof OnOffType) {
+                return String.format(CMD_DISPLAY_FMT, OnOffType.ON.equals(command) ? "Light_Off" : "Light_On");
             }
         } else if (CHANNEL_AC_FILTER_ALARM_THRESHOLD.equals(channelId)) {
             Integer hours = null;
@@ -366,7 +377,13 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
         if (sw != null) {
             String swVal = strVal(sw, "switch");
             if (swVal != null) {
-                updateState(CHANNEL_AC_POWER, OnOffType.from("on".equalsIgnoreCase(swVal)));
+                boolean on = "on".equalsIgnoreCase(swVal);
+                updateState(CHANNEL_AC_POWER, OnOffType.from(on));
+                // the display cannot be read, but it always comes on with the unit
+                if (on && Boolean.FALSE.equals(lastPowerOn)) {
+                    updateState(CHANNEL_AC_DISPLAY, OnOffType.ON);
+                }
+                lastPowerOn = on;
             }
         }
 
