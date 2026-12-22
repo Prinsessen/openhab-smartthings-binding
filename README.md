@@ -750,6 +750,16 @@ Contributions via pull request are welcome.
 
 ## Changelog
 
+### v1.10.0 (2026-12-22)
+
+**Air conditioner - 13 more channels** (issue #8, asked for and tested by [@MB4210](https://github.com/MB4210))
+
+- `humidity`, `volume`, `autoClean`, `autoCleanProgress`, `autoCleanState`, `filterAlarmThreshold`, `filterUsage`, `filterStatus`, `softwareVersion`, `firmwareVersion1`, `firmwareVersion2`, `lastUpdate` and `display` (the display light, write-only).
+- An air conditioner thing made with an older version gets the new channels when it starts.
+- The shortest polling interval for an air conditioner is 6 s (was 10 s).
+
+---
+
 ### v1.7.0 (2026-12-10)
 
 **Washer - combo washer/dryers** (issue #6, tested by [@shabetai](https://github.com/shabetai))
