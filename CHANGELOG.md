@@ -5,9 +5,10 @@ All notable changes to the SmartThings Cloud binding are documented in this file
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0-beta.2] - not released yet
+## [2.0.0-beta.2] - 2026-12-23
 
-For **openHAB 5.3**. Everything in 1.7.0 and 1.10.0 below, on top of 2.0.0-beta.1.
+For **openHAB 5.3**. Everything in 1.7.0 and 1.10.0 below, on top of 2.0.0-beta.1. Built against the released
+openHAB 5.3.0, all 19 unit tests pass there. Not yet run on a live openHAB 5.3 by the author.
 
 ## [2.0.0-beta.1] - 2026-11-26
 
