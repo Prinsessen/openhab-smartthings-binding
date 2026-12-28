@@ -18,12 +18,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.smartthingscloud.SmartThingsCloudBindingConstants.*;
 
-import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
@@ -218,51 +216,17 @@ public class SmartThingsCloudAirConditionerHandlerTest {
         verify(callback, times(1)).stateUpdated(eq(display), any());
     }
 
-    // ── state: the raw description (issue #8) ─────────────────────────────────
+    // ── state: the raw status (issue #8) ──────────────────────────────────────
 
-    private static final String DESCRIPTION = "{\"deviceId\":\"x\",\"label\":\"Office\",\"components\":[{\"id\":\"main\"}]}";
-    private static final Instant NOW = Instant.parse("2026-12-22T17:00:00Z");
-
-    private SmartThingsCloudApiClient describing(@Nullable String answer, boolean linked) {
-        SmartThingsCloudApiClient client = mock(SmartThingsCloudApiClient.class);
-        when(client.getDevice(any())).thenReturn(answer);
-        when(callback.isChannelLinked(new ChannelUID(uid, CHANNEL_AC_STATE))).thenReturn(linked);
-        return client;
+    @Test
+    public void stateIsThePolledAnswerUnchangedWithTheValues() {
+        handler.parseAndUpdate(WINDFREE, POLLED);
+        verifyState(CHANNEL_AC_STATE, new StringType(WINDFREE));
     }
 
     @Test
-    public void stateIsTheAnswerUnchanged() {
-        handler.updateRawState(describing(DESCRIPTION, true), NOW);
-        verifyState(CHANNEL_AC_STATE, new StringType(DESCRIPTION));
-    }
-
-    @Test
-    public void stateCostsNoRequestWithoutAnItem() {
-        SmartThingsCloudApiClient client = describing(DESCRIPTION, false);
-        handler.updateRawState(client, NOW);
-        verify(client, never()).getDevice(any());
-    }
-
-    @Test
-    public void stateIsReadOnceAnHourNotAtEveryPoll() {
-        SmartThingsCloudApiClient client = describing(DESCRIPTION, true);
-        handler.updateRawState(client, NOW);
-        handler.updateRawState(client, NOW.plusSeconds(6));
-        handler.updateRawState(client, NOW.plusSeconds(3599));
-        verify(client, times(1)).getDevice(any());
-        handler.updateRawState(client, NOW.plusSeconds(3600));
-        verify(client, times(2)).getDevice(any());
-    }
-
-    @Test
-    public void aFailedStateReadIsTriedAgainAfterFiveMinutesAndChangesNothing() {
-        SmartThingsCloudApiClient client = describing(null, true);
-        handler.updateRawState(client, NOW);
-        handler.updateRawState(client, NOW.plusSeconds(299));
-        verify(client, times(1)).getDevice(any());
-        handler.updateRawState(client, NOW.plusSeconds(300));
-        verify(client, times(2)).getDevice(any());
-        verify(callback, never()).stateUpdated(any(), any());
-        verify(callback, never()).statusUpdated(any(), any());
+    public void stateShowsAnAnswerTheBindingCannotRead() {
+        assertThrows(JsonSyntaxException.class, () -> handler.parseAndUpdate("{\"switch\": [", POLLED));
+        verifyState(CHANNEL_AC_STATE, new StringType("{\"switch\": ["));
     }
 }

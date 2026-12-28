@@ -25,6 +25,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
 | `scene`          | Samsung SmartThings scene — execute with a switch channel |
 | `airConditioner` | Samsung SmartThings airconditioner |
+| `device`         | Any SmartThings device: only the raw status JSON, for rules |
 
 > Additional device types (dryer, dishwasher, etc.) can be added by contributing channel mappings.
 
@@ -431,7 +432,7 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
 | `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
 | `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
-| `state`                  | String                | `GET /devices/{deviceId}`           | Advanced, for debugging: SmartThings' own JSON for the device - name, label, room, type and capabilities, not the current values. Read while an item is linked, at most once an hour. It holds device, room and location IDs: remove them before you share it |
+| `state`                  | String                | whole answer                        | Advanced: SmartThings' own JSON with the current values, exactly as read at the last poll. See [Raw status](#raw-status) |
 
 Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
@@ -452,6 +453,49 @@ Channels whose capability the unit does not report stay NULL. A thing created wi
 
 
 ---
+
+## Raw status
+
+Two channels hold SmartThings' answer unchanged, as a String. Use them to see which capabilities and modes a device has, or to read a value the binding has no channel for.
+
+| Thing | Channel | Request | A value in JSONPATH |
+|-------|---------|---------|---------------------|
+| `airConditioner` | `state` (advanced) | `GET /devices/{deviceId}/components/main/status` | `$.switch.switch.value` |
+| `device` | `state` | `GET /devices/{deviceId}/status` | `$.components.main.switch.switch.value` |
+
+The `device` thing works with any SmartThings device, also one the binding has no thing type for. It is read-only and takes the same two parameters as the others:
+
+| Parameter                | Type    | Required | Default | Description |
+|--------------------------|---------|----------|---------|-------------|
+| `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID |
+| `pollingIntervalSeconds` | integer | No       | 30      | Seconds between polls (6-3600) |
+
+SmartThings allows 12 status reads per minute per device. A `device` thing for a device that already has its own thing shares that limit.
+
+```java
+Thing device fridge "Fridge (raw)" [ deviceId="YOUR_DEVICE_ID", pollingIntervalSeconds=60 ]
+```
+
+```java
+String Fridge_Raw "Fridge raw" { channel="smartthingscloud:device:myaccount:fridge:state" }
+```
+
+```javascript
+// JS Scripting: a value out of the raw status
+const { rules, triggers, items } = require('openhab');
+
+rules.JSRule({
+  name: 'Fridge door from the raw status',
+  triggers: [triggers.ItemStateChangeTrigger('Fridge_Raw')],
+  execute: () => {
+    const s = JSON.parse(items.getItem('Fridge_Raw').state);
+    const contact = s.components?.cooler?.contactSensor?.contact?.value;
+    if (contact) console.info('Fridge door: ' + contact);
+  }
+});
+```
+
+The JSON is several kilobytes and changes often: leave these items out of persistence. Look it through for IDs and serial numbers before you post it anywhere.
 
 ## Full Example
 
@@ -759,7 +803,8 @@ Contributions via pull request are welcome.
 
 ### v1.11.0 (beta)
 
-- Air conditioner: advanced channel `state` with SmartThings' raw JSON for the device (issue #8, asked for by [@MB4210](https://github.com/MB4210)).
+- Air conditioner: advanced channel `state` with SmartThings' raw status, current values included (issue #8, asked for by [@MB4210](https://github.com/MB4210)).
+- New thing type `device`: the raw status of any SmartThings device.
 
 ---
 

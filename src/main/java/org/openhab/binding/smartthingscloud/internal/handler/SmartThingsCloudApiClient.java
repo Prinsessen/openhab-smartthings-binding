@@ -121,20 +121,24 @@ public class SmartThingsCloudApiClient {
     }
 
     /**
-     * Fetches the device description: names, room, type, components and their capabilities - no values.
+     * Fetches the status of every component of a device, not only {@code main}.
+     *
+     * <p>
+     * {@code GET /devices/{id}/status} answers {@code {"components": {"main": {...}, "cooler": {...}, ...}}}.
      *
      * @param deviceId SmartThings device UUID
      * @return raw JSON body as String, or null on error
      */
-    public @Nullable String getDevice(String deviceId) {
+    public @Nullable String getDeviceStatus(String deviceId) {
         if (!ensureValidToken()) {
-            logger.warn("Cannot fetch device description — token refresh failed");
+            logger.warn("Cannot fetch device status — token refresh failed");
             return null;
         }
+        String url = ST_API_BASE + "/devices/" + deviceId + "/status";
         try {
-            return getJson(ST_API_BASE + "/devices/" + deviceId);
+            return getJson(url);
         } catch (Exception e) {
-            logger.warn("Failed to fetch the description of device {}: {}", deviceId, e.getMessage());
+            logger.warn("Failed to fetch full status for device {}: {}", deviceId, e.getMessage());
             return null;
         }
     }

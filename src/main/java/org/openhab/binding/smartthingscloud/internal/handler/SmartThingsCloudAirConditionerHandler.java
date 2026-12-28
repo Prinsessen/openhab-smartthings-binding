@@ -7,8 +7,6 @@ package org.openhab.binding.smartthingscloud.internal.handler;
 
 import static org.openhab.binding.smartthingscloud.SmartThingsCloudBindingConstants.*;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,10 +108,6 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
     // Display light (execute mode/vs/0). Samsung's option names are inverted: Light_Off turns the display ON
     private static final String CMD_DISPLAY_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"execute\",\"command\":\"execute\",\"arguments\":[\"mode/vs/0\",{\"x.com.samsung.da.options\":[\"%s\"]}]}]}";
 
-    /** The description hardly ever changes, and SmartThings counts every read: once an hour, after a failure 5 min. */
-    static final Duration STATE_INTERVAL = Duration.ofHours(1);
-    static final Duration STATE_RETRY = Duration.ofMinutes(5);
-
     /** Channels added since 1.10.0, with their types: added on start to a thing created by an older version. */
     private static final String[][] CHANNELS = { { CHANNEL_AC_HUMIDITY, "ac-humidity" },
             { CHANNEL_AC_VOLUME, "ac-volume" }, { CHANNEL_AC_AUTO_CLEAN, "ac-auto-clean" },
@@ -136,9 +130,6 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
 
     /** Power as of the last poll; null until the first. The display is set ON only on an off -> on change. */
     private volatile @Nullable Boolean lastPowerOn;
-
-    /** When the raw description (channel state) is read next; null = now. */
-    private volatile @Nullable Instant nextStateRead;
 
     public SmartThingsCloudAirConditionerHandler(Thing thing) {
         super(thing);
@@ -212,14 +203,6 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
         if (command instanceof RefreshType) {
-            if (CHANNEL_AC_STATE.equals(channelUID.getIdWithoutGroup())) {
-                SmartThingsCloudApiClient refreshClient = getApiClient();
-                if (refreshClient != null) {
-                    nextStateRead = null;
-                    updateRawState(refreshClient, Instant.now());
-                }
-                return;
-            }
             poll();
             return;
         }
@@ -368,26 +351,9 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
         try {
             parseAndUpdate(json, ZonedDateTime.now());
             updateStatus(ThingStatus.ONLINE);
-            updateRawState(client, Instant.now());
         } catch (Exception e) {
             logger.warn("Failed to parse SmartThings status for device {}: {}", deviceId, e.getMessage(), e);
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Parse error: " + e.getMessage());
-        }
-    }
-
-    /**
-     * Channel state: SmartThings' answer to GET /devices/{deviceId}, as it is. Read only while an item is linked to
-     * the channel, and at most once per STATE_INTERVAL. A failed read leaves the thing's status alone.
-     */
-    void updateRawState(SmartThingsCloudApiClient client, Instant now) {
-        Instant next = nextStateRead;
-        if ((next != null && now.isBefore(next)) || !isLinked(CHANNEL_AC_STATE)) {
-            return;
-        }
-        String json = client.getDevice(getConfigAs(SmartThingsCloudAirConditionerConfiguration.class).deviceId);
-        nextStateRead = now.plus(json != null ? STATE_INTERVAL : STATE_RETRY);
-        if (json != null) {
-            updateState(CHANNEL_AC_STATE, new StringType(json));
         }
     }
 
@@ -400,6 +366,9 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
      * Top level is a map of capabilityId → { attributeName → {value, timestamp} }.
      */
     void parseAndUpdate(String json, ZonedDateTime polledAt) {
+        // first, so that an answer the binding cannot read can still be looked at
+        updateState(CHANNEL_AC_STATE, new StringType(json));
+
         JsonObject root = gson.fromJson(json, JsonObject.class);
         if (root == null) {
             logger.warn("Null root in SmartThings status response");

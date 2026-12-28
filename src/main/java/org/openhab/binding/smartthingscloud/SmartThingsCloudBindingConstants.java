@@ -35,10 +35,11 @@ public class SmartThingsCloudBindingConstants {
     public static final ThingTypeUID THING_TYPE_LIGHT_SENSOR = new ThingTypeUID(BINDING_ID, "lightSensor");
     public static final ThingTypeUID THING_TYPE_SCENE = new ThingTypeUID(BINDING_ID, "scene");
     public static final ThingTypeUID THING_TYPE_AIR_CONDITIONER = new ThingTypeUID(BINDING_ID, "airConditioner");
+    public static final ThingTypeUID THING_TYPE_DEVICE = new ThingTypeUID(BINDING_ID, "device");
 
     public static final Set<ThingTypeUID> SUPPORTED_THING_TYPES = Set.of(THING_TYPE_ACCOUNT, THING_TYPE_WASHER,
             THING_TYPE_TELEVISION, THING_TYPE_PRESENCE, THING_TYPE_LIGHT_SENSOR, THING_TYPE_SCENE,
-            THING_TYPE_AIR_CONDITIONER);
+            THING_TYPE_AIR_CONDITIONER, THING_TYPE_DEVICE);
 
     // ── SmartThings API ───────────────────────────────────────────────────────
     /** Default public client_id from the open-source SmartThings CLI. */
@@ -140,6 +141,9 @@ public class SmartThingsCloudBindingConstants {
     public static final String CHANNEL_AC_LAST_UPDATE = "lastUpdate";
     public static final String CHANNEL_AC_DISPLAY = "display";
     public static final String CHANNEL_AC_STATE = "state";
+
+    // ── Generic Device Channels ───────────────────────────────────────────────
+    public static final String CHANNEL_DEVICE_STATE = "state";
 
     // ── Storage keys ─────────────────────────────────────────────────────────
     public static final String STORAGE_ACCESS_TOKEN = "accessToken";
