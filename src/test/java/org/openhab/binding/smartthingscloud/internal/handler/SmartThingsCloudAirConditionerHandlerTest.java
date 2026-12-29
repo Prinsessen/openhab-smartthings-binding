@@ -215,4 +215,18 @@ public class SmartThingsCloudAirConditionerHandlerTest {
         handler.parseAndUpdate(on, POLLED); // still on: the operator's choice stays
         verify(callback, times(1)).stateUpdated(eq(display), any());
     }
+
+    // ── state: the raw status (issue #8) ──────────────────────────────────────
+
+    @Test
+    public void stateIsThePolledAnswerUnchangedWithTheValues() {
+        handler.parseAndUpdate(WINDFREE, POLLED);
+        verifyState(CHANNEL_AC_STATE, new StringType(WINDFREE));
+    }
+
+    @Test
+    public void stateShowsAnAnswerTheBindingCannotRead() {
+        assertThrows(JsonSyntaxException.class, () -> handler.parseAndUpdate("{\"switch\": [", POLLED));
+        verifyState(CHANNEL_AC_STATE, new StringType("{\"switch\": ["));
+    }
 }

@@ -11,7 +11,7 @@ Any Samsung account holder can authorize using the built-in client ID without re
 | openHAB | binding | branch |
 |---|---|---|
 | 5.3 and its snapshots/milestones | 2.0.x | `openhab-5.3` |
-| 5.0 - 5.2 | 1.10.x | `main` |
+| 5.0 - 5.2 | 1.x | `main` |
 
 openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the authorization page was registered with; a binding built for one does not start on the other.
 
@@ -25,6 +25,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
 | `scene`          | Samsung SmartThings scene — execute with a switch channel |
 | `airConditioner` | Samsung SmartThings airconditioner |
+| `device`         | Any SmartThings device: only the raw status JSON, for rules |
 
 > Additional device types (dryer, dishwasher, etc.) can be added by contributing channel mappings.
 
@@ -187,6 +188,11 @@ Bridge smartthingscloud:account:myaccount "Samsung SmartThings" {
         pollingIntervalSeconds = 60
     ]
    Thing airConditioner myairconditioner "Airconditioner" [
+        deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        pollingIntervalSeconds = 60
+    ]
+    // any SmartThings device without its own thing type (from 1.11.0)
+    Thing device fridge "Fridge (raw)" [
         deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
         pollingIntervalSeconds = 60
     ]
@@ -406,6 +412,19 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 
 ---
 
+## Device Configuration Parameters
+
+The `device` thing (from 1.11.0) reads any SmartThings device, also one the binding has no thing type for.
+
+| Parameter                | Type    | Required | Default | Description |
+|--------------------------|---------|----------|---------|-------------|
+| `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID. |
+| `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 6, Max: 3600. |
+
+It has one read-only channel, `state` (String): the raw status of every component as JSON. See [Raw status](#raw-status).
+
+---
+
 ## Airconditioner Channels
 
 ### State channels (read-only)
@@ -431,6 +450,7 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 | `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
 | `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
 | `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
+| `state`                  | String                | whole answer                        | Advanced: SmartThings' own JSON with the current values, exactly as read at the last poll. See [Raw status](#raw-status) |
 
 Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
@@ -451,6 +471,68 @@ Channels whose capability the unit does not report stay NULL. A thing created wi
 
 
 ---
+
+## Raw status
+
+Two channels hold SmartThings' answer unchanged, as a String. Use them to see which capabilities and modes a device has, or to read a value the binding has no channel for.
+
+| Thing | Channel | Request | A value in JSONPATH |
+|-------|---------|---------|---------------------|
+| `airConditioner` | `state` (advanced) | `GET /devices/{deviceId}/components/main/status` | `$.switch.switch.value` |
+| `device` | `state` | `GET /devices/{deviceId}/status` | `$.components.main.switch.switch.value` |
+
+The `device` thing works with any SmartThings device, also one the binding has no thing type for. It is read-only and takes the same two parameters as the others:
+
+| Parameter                | Type    | Required | Default | Description |
+|--------------------------|---------|----------|---------|-------------|
+| `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID |
+| `pollingIntervalSeconds` | integer | No       | 30      | Seconds between polls (6-3600) |
+
+SmartThings allows 12 status reads per minute per device. A `device` thing for a device that already has its own thing shares that limit.
+
+```java
+Thing device fridge "Fridge (raw)" [ deviceId="YOUR_DEVICE_ID", pollingIntervalSeconds=60 ]
+```
+
+```java
+String Fridge_Raw "Fridge raw" { channel="smartthingscloud:device:myaccount:fridge:state" }
+```
+
+```javascript
+// JS Scripting: a value out of the raw status
+const { rules, triggers, items } = require('openhab');
+
+rules.JSRule({
+  name: 'Fridge door from the raw status',
+  triggers: [triggers.ItemStateChangeTrigger('Fridge_Raw')],
+  execute: () => {
+    const s = JSON.parse(items.getItem('Fridge_Raw').state);
+    const contact = s.components?.cooler?.contactSensor?.contact?.value;
+    if (contact) console.info('Fridge door: ' + contact);
+  }
+});
+```
+
+The same in Rules DSL for an air conditioner, after an example by [@MB4210](https://github.com/MB4210). It needs the **JSONPath Transformation** add-on. A capability with a dot in its name is written in brackets:
+
+```java
+rule "Air conditioner: values from the raw status"
+when
+    Item AC_Status received update
+then
+    val String json = AC_Status.state.toString
+
+    val String mode     = transform("JSONPATH", "$.airConditionerMode.airConditionerMode.value", json)
+    val String optional = transform("JSONPATH", "$.['custom.airConditionerOptionalMode'].acOptionalMode.value", json)
+    val String capacity = transform("JSONPATH", "$.['custom.dustFilter'].dustFilterCapacity.value", json)
+    val String usage    = transform("JSONPATH", "$.['custom.dustFilter'].dustFilterUsage.value", json)
+    val String software = transform("JSONPATH", "$.['samsungce.softwareVersion'].versions.value.[0].versionNumber", json)
+
+    logInfo("aircon", "Mode {} ({}), filter {} % of {} h, software {}", mode, optional, usage, capacity, software)
+end
+```
+
+The JSON is several kilobytes and changes often: leave these items out of persistence. Look it through for IDs and serial numbers before you post it anywhere.
 
 ## Full Example
 
@@ -477,6 +559,11 @@ Bridge smartthingscloud:account:myaccount "Samsung SmartThings" {
     Thing airConditioner myairconditioner "Airconditioner" [
         deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
         pollingIntervalSeconds = 30
+    ]
+    // any SmartThings device without its own thing type (from 1.11.0)
+    Thing device fridge "Fridge (raw)" [
+        deviceId = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+        pollingIntervalSeconds = 60
     ]
 }
 ```
@@ -555,9 +642,24 @@ Number:Temperature AC_CurrentTemp        "Room [%.1f °C]"              (gAircon
 String             AC_FanMode            "Fan [%s]"                    (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanMode" }
 String             AC_FanOscillation     "Swing [%s]"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:fanOscillationMode" }
 String             AC_OptionalMode       "Optional [%s]"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:optionalMode" }
-Number:Dimensionless AC_Humidity         "Humidity [%.0f %%]"          (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:humidity", unit="%" }
-Switch             AC_Display            "Display light"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:display" }
-String             AC_FilterStatus       "Filter [%s]"                 (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterStatus" }
+Number:Dimensionless AC_Humidity           "Humidity [%.0f %%]"          (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:humidity", unit="%" }
+Dimmer               AC_BeepVolume         "Beep volume [%d %%]"         (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:volume" }
+Switch               AC_Display            "Display light"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:display" }
+Switch               AC_AutoClean          "Auto clean"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:autoClean" }
+Number:Dimensionless AC_AutoCleanProgress  "Auto clean [%.0f %%]"        (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:autoCleanProgress", unit="%" }
+String               AC_AutoCleanState     "Auto clean [%s]"             (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:autoCleanState" }
+Number:Time          AC_FilterThreshold    "Filter alarm after [%.0f h]" (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterAlarmThreshold", unit="h" }
+Number               AC_FilterUsage        "Filter usage [%.0f]"         (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterUsage" }
+String               AC_FilterStatus       "Filter [%s]"                 (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:filterStatus" }
+String               AC_SoftwareVersion    "Software [%s]"               (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:softwareVersion" }
+String               AC_FirmwareVersion1   "Firmware 1 [%s]"             (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:firmwareVersion1" }
+String               AC_FirmwareVersion2   "Firmware 2 [%s]"             (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:firmwareVersion2" }
+DateTime             AC_LastUpdate         "Last read [%1$tH:%1$tM]"     (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:lastUpdate" }
+// SmartThings' raw answer, for rules (from 1.11.0, see "Raw status"). Keep it out of persistence.
+String               AC_Status             "Raw status"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:state" }
+
+// ── Any other device, raw status only (from 1.11.0) ─────────────────────────
+String             Fridge_Raw            "Fridge raw"                  { channel="smartthingscloud:device:myaccount:fridge:state" }
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
 Switch          Scene_Filmscene          "Filmscene"                   { channel="smartthingscloud:scene:myaccount:filmscene:trigger" }
@@ -601,7 +703,10 @@ sitemap smartthings label="SmartThings" {
         Selection item=AC_FanMode         mappings=["auto"="Auto", "low"="Low", "medium"="Medium", "high"="High", "turbo"="Turbo"]
         Text      item=AC_Humidity        label="Humidity [%.0f %%]"
         Switch    item=AC_Display         label="Display light"
+        Slider    item=AC_BeepVolume      label="Beep volume [%d %%]"
+        Switch    item=AC_AutoClean       label="Auto clean"
         Text      item=AC_FilterStatus    label="Filter [%s]"
+        Text      item=AC_LastUpdate      label="Last read [%1$tH:%1$tM]"
     }
 
     Frame label="Presence" {
@@ -755,6 +860,13 @@ Contributions via pull request are welcome.
 ---
 
 ## Changelog
+
+### v1.11.0 (beta)
+
+- Air conditioner: advanced channel `state` with SmartThings' raw status, current values included (issue #8, asked for by [@MB4210](https://github.com/MB4210)).
+- New thing type `device`: the raw status of any SmartThings device.
+
+---
 
 ### v1.10.0 (2026-12-22)
 
