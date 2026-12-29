@@ -4,7 +4,7 @@
 | type | binding |
 | author | Nanna Agesen |
 | version range | \[5.0.0;5.3.0) |
-| download | [org.openhab.binding.smartthingscloud-1.10.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.10.0/org.openhab.binding.smartthingscloud-1.10.0.jar) |
+| download | [org.openhab.binding.smartthingscloud-1.11.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.11.0/org.openhab.binding.smartthingscloud-1.11.0.jar) |
 
 # Samsung SmartThings Cloud Binding
 
@@ -277,6 +277,7 @@ This is a **beta release**. The following thing types are currently implemented:
 - ✅ `lightSensor` — illuminance (lux) + brightness level
 - ✅ `scene` — execute any SmartThings scene via a Switch channel
 - ✅ `airConditioner` — power, mode, target/current temperature, fan mode/oscillation (contributed by [@phiba2](https://github.com/phiba2)); humidity, beep volume, auto clean, filter, versions, display light (tested by [@MB4210](https://github.com/MB4210))
+- ✅ `device` — any other SmartThings device: its raw status as JSON, for rules and JSONPATH (tested by [@MB4210](https://github.com/MB4210))
 
 Still planned:
 - Dryer
@@ -290,11 +291,11 @@ Still planned:
 
 ## Resources
 
-* **Download JAR:** [org.openhab.binding.smartthingscloud-1.10.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.10.0/org.openhab.binding.smartthingscloud-1.10.0.jar)
-* **For openHAB 5.3 (beta):** [org.openhab.binding.smartthingscloud-2.0.0-beta.3.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v2.0.0-beta.3/org.openhab.binding.smartthingscloud-2.0.0-beta.3.jar) - 1.10.0 does not start on 5.3 (Jetty 12 / Jakarta EE 10)
+* **Download JAR:** [org.openhab.binding.smartthingscloud-1.11.0.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v1.11.0/org.openhab.binding.smartthingscloud-1.11.0.jar)
+* **For openHAB 5.3 (beta):** [org.openhab.binding.smartthingscloud-2.0.0-beta.3.jar](https://github.com/Prinsessen/openhab-smartthings-binding/releases/download/v2.0.0-beta.3/org.openhab.binding.smartthingscloud-2.0.0-beta.3.jar) - 1.11.0 does not start on 5.3 (Jetty 12 / Jakarta EE 10)
 * **Source Code:** [github.com/Prinsessen/openhab-smartthings-binding](https://github.com/Prinsessen/openhab-smartthings-binding)
 * **Full Documentation:** [README.md](https://github.com/Prinsessen/openhab-smartthings-binding/blob/main/README.md)
-* **Release:** [v1.10.0 — More air conditioner channels](https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.10.0)
+* **Release:** [v1.11.0 — Raw status, and a thing for any device](https://github.com/Prinsessen/openhab-smartthings-binding/releases/tag/v1.11.0)
 * **License:** EPL-2.0
 
 ---

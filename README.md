@@ -861,7 +861,7 @@ Contributions via pull request are welcome.
 
 ## Changelog
 
-### v1.11.0 (beta)
+### v1.11.0 (2026-12-29)
 
 - Air conditioner: advanced channel `state` with SmartThings' raw status, current values included (issue #8, asked for by [@MB4210](https://github.com/MB4210)).
 - New thing type `device`: the raw status of any SmartThings device.
