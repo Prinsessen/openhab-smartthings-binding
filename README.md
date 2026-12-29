@@ -25,7 +25,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
 | `scene`          | Samsung SmartThings scene — execute with a switch channel |
 | `airConditioner` | Samsung SmartThings airconditioner |
-| `device`         | Any SmartThings device: only the raw status JSON, for rules |
+| `device`         | Any SmartThings device: only the raw status JSON, for rules (from 1.11.0) |
 
 > Additional device types (dryer, dishwasher, etc.) can be added by contributing channel mappings.
 
@@ -450,7 +450,7 @@ It has one read-only channel, `state` (String): the raw status of every componen
 | `firmwareVersion1`       | String                | `samsungce.softwareVersion` [1]     | Firmware version (advanced) |
 | `firmwareVersion2`       | String                | `samsungce.softwareVersion` [2]     | Firmware version (advanced) |
 | `lastUpdate`             | DateTime              | —                                   | When the binding last read a valid status; stops moving when the data is stale |
-| `state`                  | String                | whole answer                        | Advanced: SmartThings' own JSON with the current values, exactly as read at the last poll. See [Raw status](#raw-status) |
+| `state`                  | String                | whole answer                        | Advanced: SmartThings' own JSON with the current values, exactly as read at the last poll. From 1.11.0. See [Raw status](#raw-status) |
 
 Channels whose capability the unit does not report stay NULL. A thing created with an older version gets the new channels added when it starts.
 
