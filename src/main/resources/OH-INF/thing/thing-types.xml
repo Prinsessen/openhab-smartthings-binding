@@ -651,6 +651,7 @@
 			<channel id="firmwareVersion2" typeId="ac-firmware-version-2"/>
 			<channel id="lastUpdate" typeId="ac-last-update"/>
 			<channel id="display" typeId="ac-display"/>
+			<channel id="state" typeId="ac-state"/>
 		</channels>
 
 		<config-description>
@@ -834,6 +835,13 @@
 		<state readOnly="false"/>
 	</channel-type>
 
+	<channel-type id="ac-state" advanced="true">
+		<item-type>String</item-type>
+		<label>Raw Status</label>
+		<description>SmartThings' own JSON with the current values of the unit, exactly as the binding read it at the last poll. For rules and debugging: take out a value with JSONPATH, e.g. $.switch.switch.value</description>
+		<state readOnly="true"/>
+	</channel-type>
+
 	<channel-type id="ac-last-update">
 		<item-type>DateTime</item-type>
 		<label>Last Update</label>
@@ -877,6 +885,39 @@
 		<label>Phase Progress</label>
 		<description>Progress of the washing or drying part of a combo cycle, percent</description>
 		<state readOnly="true" pattern="%.0f %%"/>
+	</channel-type>
+
+	<!-- ═══════════════════════════════════════════════════════════════════
+		Any device: only the raw status
+		═══════════════════════════════════════════════════════════════════ -->
+
+	<thing-type id="device">
+		<supported-bridge-type-refs>
+			<bridge-type-ref id="account"/>
+		</supported-bridge-type-refs>
+		<label>SmartThings Device (raw status)</label>
+		<description>Any SmartThings device, also one the binding has no thing type for. One channel with SmartThings' own JSON, to be read with JSONPATH or rules.</description>
+		<channels>
+			<channel id="state" typeId="device-state"/>
+		</channels>
+		<config-description>
+			<parameter name="deviceId" type="text" required="true">
+				<label>Device ID</label>
+				<description>SmartThings device UUID. Find it via GET https://api.smartthings.com/v1/devices.</description>
+			</parameter>
+			<parameter name="pollingIntervalSeconds" type="integer" min="6" max="3600">
+				<label>Polling Interval (s)</label>
+				<description>How often to poll the SmartThings API for status updates. SmartThings allows 12 status reads per minute per device, shared with any other thing for the same device.</description>
+				<default>30</default>
+			</parameter>
+		</config-description>
+	</thing-type>
+
+	<channel-type id="device-state">
+		<item-type>String</item-type>
+		<label>Raw Status</label>
+		<description>SmartThings' own JSON with the current values of every component of the device. Take out a value with JSONPATH, e.g. $.components.main.switch.switch.value</description>
+		<state readOnly="true"/>
 	</channel-type>
 
 </thing:thing-descriptions>

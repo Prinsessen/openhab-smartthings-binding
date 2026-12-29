@@ -108,7 +108,7 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
     // Display light (execute mode/vs/0). Samsung's option names are inverted: Light_Off turns the display ON
     private static final String CMD_DISPLAY_FMT = "{\"commands\":[{\"component\":\"main\",\"capability\":\"execute\",\"command\":\"execute\",\"arguments\":[\"mode/vs/0\",{\"x.com.samsung.da.options\":[\"%s\"]}]}]}";
 
-    /** Channels added in 1.10.0, with their types: added on start to a thing created by an older version. */
+    /** Channels added since 1.10.0, with their types: added on start to a thing created by an older version. */
     private static final String[][] CHANNELS = { { CHANNEL_AC_HUMIDITY, "ac-humidity" },
             { CHANNEL_AC_VOLUME, "ac-volume" }, { CHANNEL_AC_AUTO_CLEAN, "ac-auto-clean" },
             { CHANNEL_AC_AUTO_CLEAN_PROGRESS, "ac-auto-clean-progress" },
@@ -118,7 +118,7 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
             { CHANNEL_AC_SOFTWARE_VERSION, "ac-software-version" },
             { CHANNEL_AC_FIRMWARE_VERSION_1, "ac-firmware-version-1" },
             { CHANNEL_AC_FIRMWARE_VERSION_2, "ac-firmware-version-2" }, { CHANNEL_AC_LAST_UPDATE, "ac-last-update" },
-            { CHANNEL_AC_DISPLAY, "ac-display" } };
+            { CHANNEL_AC_DISPLAY, "ac-display" }, { CHANNEL_AC_STATE, "ac-state" } };
 
     private final Logger logger = LoggerFactory.getLogger(SmartThingsCloudAirConditionerHandler.class);
     private final Gson gson = new GsonBuilder().create();
@@ -366,6 +366,9 @@ public class SmartThingsCloudAirConditionerHandler extends BaseThingHandler {
      * Top level is a map of capabilityId → { attributeName → {value, timestamp} }.
      */
     void parseAndUpdate(String json, ZonedDateTime polledAt) {
+        // first, so that an answer the binding cannot read can still be looked at
+        updateState(CHANNEL_AC_STATE, new StringType(json));
+
         JsonObject root = gson.fromJson(json, JsonObject.class);
         if (root == null) {
             logger.warn("Null root in SmartThings status response");
