@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by [@MB4210](https://github.com/MB4210)). Text that is not a SmartThings command is logged and not sent.
   A `device` thing made with 1.11.0 gets the channel when it starts.
 
+### Tested
+- On openHAB 5.2.1 with a Samsung TV: switched off and on through `command`; text that is no command was not sent,
+  and a command the device does not have came back as HTTP 422 with SmartThings' explanation in the log.
+
 ## [1.11.0] - 2026-12-29
 
 ### Added
