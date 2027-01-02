@@ -14,26 +14,40 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.Bridge;
+import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.thing.binding.ThingHandler;
+import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.type.ChannelTypeUID;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 
 /**
  * Thing handler for any SmartThings device, also one the binding has no thing type for (issue #8).
  *
  * <p>
- * One channel, {@code state}: the answer to {@code GET /devices/{deviceId}/status} as it is, with every component and
- * the current values. Rules and JSONPATH take out what they need.
+ * {@code state} is the answer to {@code GET /devices/{deviceId}/status} as it is, with every component and the current
+ * values. Rules and JSONPATH take out what they need. {@code command} is the other way: the text is sent unchanged as
+ * the body of {@code POST /devices/{deviceId}/commands}.
  *
  * @author Nanna Agesen - Initial contribution
  */
 @NonNullByDefault
 public class SmartThingsCloudDeviceHandler extends BaseThingHandler {
+
+    private final Logger logger = LoggerFactory.getLogger(SmartThingsCloudDeviceHandler.class);
 
     private @Nullable ScheduledFuture<?> pollFuture;
 
@@ -51,8 +65,25 @@ public class SmartThingsCloudDeviceHandler extends BaseThingHandler {
             return;
         }
 
+        ensureCommandChannel();
         updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.NONE, "Waiting for first poll");
         schedulePoll(config.pollingIntervalSeconds);
+    }
+
+    /** A thing keeps the channels it was created with, so one from 1.11.0 would never show {@code command}. */
+    private void ensureCommandChannel() {
+        ThingHandlerCallback callback = getCallback();
+        ChannelUID uid = new ChannelUID(getThing().getUID(), CHANNEL_DEVICE_COMMAND);
+        if (callback == null || getThing().getChannel(uid) != null) {
+            return;
+        }
+        try {
+            Channel channel = callback.createChannelBuilder(uid, new ChannelTypeUID(BINDING_ID, "device-command"))
+                    .build();
+            updateThing(editThing().withChannel(channel).build());
+        } catch (RuntimeException e) {
+            logger.debug("No channel builder for {}: {}", uid, e.getMessage());
+        }
     }
 
     @Override
@@ -76,6 +107,41 @@ public class SmartThingsCloudDeviceHandler extends BaseThingHandler {
     public void handleCommand(ChannelUID channelUID, Command command) {
         if (command instanceof RefreshType) {
             poll();
+            return;
+        }
+        if (!CHANNEL_DEVICE_COMMAND.equals(channelUID.getId())) {
+            return;
+        }
+        String body = command.toString();
+        if (!(command instanceof StringType) || !isCommandBody(body)) {
+            logger.warn("Not sent, {} takes JSON like {}: {}", channelUID,
+                    "{\"commands\":[{\"capability\":\"switch\",\"command\":\"on\"}]}", body);
+            return;
+        }
+        SmartThingsCloudApiClient client = getApiClient();
+        if (client == null) {
+            logger.warn("Cannot send command — bridge not ready");
+            return;
+        }
+        client.sendCommand(getConfigAs(SmartThingsCloudTelevisionConfiguration.class).deviceId, body);
+    }
+
+    /** Whether the text has the form of a SmartThings command; what the device supports is for SmartThings to say. */
+    private static boolean isCommandBody(String text) {
+        try {
+            JsonElement root = JsonParser.parseString(text);
+            if (!(root instanceof JsonObject object) || !(object.get("commands") instanceof JsonArray commands)
+                    || commands.isEmpty()) {
+                return false;
+            }
+            for (JsonElement c : commands) {
+                if (!(c instanceof JsonObject o) || !o.has("capability") || !o.has("command")) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (JsonParseException e) {
+            return false;
         }
     }
 

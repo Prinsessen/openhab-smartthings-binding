@@ -144,6 +144,7 @@ public class SmartThingsCloudBindingConstants {
 
     // ── Generic Device Channels ───────────────────────────────────────────────
     public static final String CHANNEL_DEVICE_STATE = "state";
+    public static final String CHANNEL_DEVICE_COMMAND = "command";
 
     // ── Storage keys ─────────────────────────────────────────────────────────
     public static final String STORAGE_ACCESS_TOKEN = "accessToken";

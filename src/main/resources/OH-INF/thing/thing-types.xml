@@ -888,17 +888,18 @@
 	</channel-type>
 
 	<!-- ═══════════════════════════════════════════════════════════════════
-		Any device: only the raw status
+		Any device: the raw status, and raw commands
 		═══════════════════════════════════════════════════════════════════ -->
 
 	<thing-type id="device">
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="account"/>
 		</supported-bridge-type-refs>
-		<label>SmartThings Device (raw status)</label>
-		<description>Any SmartThings device, also one the binding has no thing type for. One channel with SmartThings' own JSON, to be read with JSONPATH or rules.</description>
+		<label>SmartThings Device (raw)</label>
+		<description>Any SmartThings device, also one the binding has no thing type for. Reads SmartThings' own JSON and sends commands as JSON, for JSONPATH and rules.</description>
 		<channels>
 			<channel id="state" typeId="device-state"/>
+			<channel id="command" typeId="device-command"/>
 		</channels>
 		<config-description>
 			<parameter name="deviceId" type="text" required="true">
@@ -918,6 +919,13 @@
 		<label>Raw Status</label>
 		<description>SmartThings' own JSON with the current values of every component of the device. Take out a value with JSONPATH, e.g. $.components.main.switch.switch.value</description>
 		<state readOnly="true"/>
+	</channel-type>
+
+	<channel-type id="device-command">
+		<item-type>String</item-type>
+		<label>Raw Command</label>
+		<description>Write-only: JSON sent to the device as it is, e.g. {"commands":[{"component":"main","capability":"switch","command":"on"}]}. The result shows in the raw status at a later poll.</description>
+		<state readOnly="false"/>
 	</channel-type>
 
 </thing:thing-descriptions>

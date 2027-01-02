@@ -25,7 +25,7 @@ openHAB 5.3 moved to Jetty 12 / Jakarta EE 10 and removed the HttpService the au
 | `lightSensor`    | Samsung SmartThings illuminance / brightness sensor |
 | `scene`          | Samsung SmartThings scene — execute with a switch channel |
 | `airConditioner` | Samsung SmartThings airconditioner |
-| `device`         | Any SmartThings device: only the raw status JSON, for rules (from 1.11.0) |
+| `device`         | Any SmartThings device: the raw status as JSON (from 1.11.0) and raw commands (from 1.12.0), for rules |
 
 > Additional device types (dryer, dishwasher, etc.) can be added by contributing channel mappings.
 
@@ -414,14 +414,17 @@ On a plain washer they stay undefined. Mapped from a status dump of a combo mach
 
 ## Device Configuration Parameters
 
-The `device` thing (from 1.11.0) reads any SmartThings device, also one the binding has no thing type for.
+The `device` thing (from 1.11.0) reads and controls any SmartThings device, also one the binding has no thing type for.
 
 | Parameter                | Type    | Required | Default | Description |
 |--------------------------|---------|----------|---------|-------------|
 | `deviceId`               | text    | **Yes**  | —       | SmartThings device UUID. |
 | `pollingIntervalSeconds` | integer | No       | `30`    | Poll interval in seconds. Min: 6, Max: 3600. |
 
-It has one read-only channel, `state` (String): the raw status of every component as JSON. See [Raw status](#raw-status).
+| Channel   | Type   | Access     | Description |
+|-----------|--------|------------|-------------|
+| `state`   | String | read-only  | The raw status of every component as JSON. See [Raw status](#raw-status). |
+| `command` | String | write-only | JSON sent to the device as it is (from 1.12.0). See [Raw commands](#raw-commands). |
 
 ---
 
@@ -481,7 +484,7 @@ Two channels hold SmartThings' answer unchanged, as a String. Use them to see wh
 | `airConditioner` | `state` (advanced) | `GET /devices/{deviceId}/components/main/status` | `$.switch.switch.value` |
 | `device` | `state` | `GET /devices/{deviceId}/status` | `$.components.main.switch.switch.value` |
 
-The `device` thing works with any SmartThings device, also one the binding has no thing type for. It is read-only and takes the same two parameters as the others:
+The `device` thing works with any SmartThings device, also one the binding has no thing type for. It takes the same two parameters as the others:
 
 | Parameter                | Type    | Required | Default | Description |
 |--------------------------|---------|----------|---------|-------------|
@@ -533,6 +536,97 @@ end
 ```
 
 The JSON is several kilobytes and changes often: leave these items out of persistence. Look it through for IDs and serial numbers before you post it anywhere.
+
+## Raw commands
+
+From 1.12.0 the `device` thing has the channel `command` (String). Send it a SmartThings command as JSON, and the binding passes it to the device unchanged (`POST /devices/{deviceId}/commands`):
+
+```json
+{"commands":[{"component":"main","capability":"switch","command":"on","arguments":[]}]}
+```
+
+| Field        | Required | Description |
+|--------------|----------|-------------|
+| `component`  | No       | The part of the device, `main` if left out. A fridge also has e.g. `cooler` and `freezer`. |
+| `capability` | **Yes**  | As it is called in `state`, e.g. `switch` or `custom.airConditionerOptionalMode`. |
+| `command`    | **Yes**  | A command of that capability, e.g. `on` or `setAirConditionerMode`. |
+| `arguments`  | No       | The values, in order. Numbers without quotes, text with. |
+
+### Step by step
+
+1. Link an item to `state` and find the component and the capability there. In `$.components.main.airConditionerMode.airConditionerMode.value` the component is `main` and the capability is `airConditionerMode`. The supported values are often there too, e.g. `supportedAcModes`.
+2. Find the capability's commands and their arguments in SmartThings' [capability reference](https://developer.smartthings.com/docs/devices/capabilities/capabilities-reference).
+3. Link a String item to `command` and send the JSON to it with `sendCommand`. `postUpdate` changes only the item and sends nothing.
+4. The result shows in `state` at a later poll.
+
+### Examples
+
+These are the commands the binding itself uses for an air conditioner:
+
+| What | JSON |
+|------|------|
+| Off | `{"commands":[{"component":"main","capability":"switch","command":"off"}]}` |
+| Mode `cool` | `{"commands":[{"component":"main","capability":"airConditionerMode","command":"setAirConditionerMode","arguments":["cool"]}]}` |
+| Target temperature 23 °C | `{"commands":[{"component":"main","capability":"thermostatCoolingSetpoint","command":"setCoolingSetpoint","arguments":[23]}]}` |
+| On, then mode `cool` | `{"commands":[{"component":"main","capability":"switch","command":"on"},{"component":"main","capability":"airConditionerMode","command":"setAirConditionerMode","arguments":["cool"]}]}` |
+
+Things and items. An air conditioner can have a `device` thing next to its `airConditioner` thing, with the same device ID:
+
+```java
+Thing device aircon_raw "Air conditioner (raw)" [ deviceId="YOUR_DEVICE_ID", pollingIntervalSeconds=60 ]
+```
+
+```java
+String AC_Raw      "AC raw status"  { channel="smartthingscloud:device:myaccount:aircon_raw:state" }
+String AC_Command  "AC raw command" { channel="smartthingscloud:device:myaccount:aircon_raw:command" }
+Number AC_Target   "Target [%.0f °C]"
+```
+
+Rules DSL. Single quotes around the JSON save escaping the double quotes inside it:
+
+```java
+rule "Air conditioner: on and cooling"
+when
+    Time cron "0 0 14 * * ?"
+then
+    AC_Command.sendCommand('{"commands":[{"component":"main","capability":"switch","command":"on"},{"component":"main","capability":"airConditionerMode","command":"setAirConditionerMode","arguments":["cool"]}]}')
+end
+
+rule "Air conditioner: target temperature from an item"
+when
+    Item AC_Target received command
+then
+    val int target = (receivedCommand as Number).intValue
+    AC_Command.sendCommand('{"commands":[{"component":"main","capability":"thermostatCoolingSetpoint","command":"setCoolingSetpoint","arguments":[' + target + ']}]}')
+end
+```
+
+JS Scripting:
+
+```javascript
+const { rules, triggers, items } = require('openhab');
+
+function send(capability, command, ...args) {
+  const body = { commands: [{ component: 'main', capability, command, arguments: args }] };
+  items.getItem('AC_Command').sendCommand(JSON.stringify(body));
+}
+
+rules.JSRule({
+  name: 'Air conditioner: target temperature from an item',
+  triggers: [triggers.ItemCommandTrigger('AC_Target')],
+  execute: (event) => send('thermostatCoolingSetpoint', 'setCoolingSetpoint', Number(event.receivedCommand))
+});
+```
+
+### If nothing happens
+
+Look in `openhab.log`:
+
+- `Not sent, ... takes JSON like ...`: the text is not valid JSON, or `commands`, `capability` or `command` is missing. Nothing was sent.
+- `Command to ... returned HTTP 4xx`: SmartThings refused it. The text after it is SmartThings' own explanation, e.g. a capability, command or argument the device does not have.
+- No line: SmartThings accepted the command. The device can still ignore it, e.g. when remote control is switched off on the appliance.
+
+The binding checks only the form, not what the command does. Be careful with devices such as locks and ovens.
 
 ## Full Example
 
@@ -658,8 +752,9 @@ DateTime             AC_LastUpdate         "Last read [%1$tH:%1$tM]"     (gAirco
 // SmartThings' raw answer, for rules (from 1.11.0, see "Raw status"). Keep it out of persistence.
 String               AC_Status             "Raw status"                  (gAircon) { channel="smartthingscloud:airConditioner:myaccount:myairconditioner:state" }
 
-// ── Any other device, raw status only (from 1.11.0) ─────────────────────────
+// ── Any other device: raw status (from 1.11.0) and raw commands (from 1.12.0) ─
 String             Fridge_Raw            "Fridge raw"                  { channel="smartthingscloud:device:myaccount:fridge:state" }
+String             Fridge_Command        "Fridge raw command"          { channel="smartthingscloud:device:myaccount:fridge:command" }
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
 Switch          Scene_Filmscene          "Filmscene"                   { channel="smartthingscloud:scene:myaccount:filmscene:trigger" }
@@ -860,6 +955,12 @@ Contributions via pull request are welcome.
 ---
 
 ## Changelog
+
+### v1.12.0-beta.1 (2027-01-02)
+
+- `device` thing: new channel `command` sends any SmartThings command as JSON (issue #8, asked for by [@MB4210](https://github.com/MB4210)). See [Raw commands](#raw-commands).
+
+---
 
 ### v1.11.0 (2026-12-29)
 
